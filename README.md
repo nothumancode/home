@@ -1,66 +1,171 @@
 # Home Manager
 
-One configuration, `homeConfigurations.rodat`, for every x86_64 Linux machine and
-sandbox. Day-to-day commands are in [AGENTS.md](AGENTS.md).
+One configuration for workstations, servers and agent sandboxes. It is built once
+per system, account and tier, and a machine downloads the generation built for it.
+Day-to-day commands are in [AGENTS.md](AGENTS.md).
+
+## Profiles
+
+A profile is one Home Manager generation: `<tier>-<account>` on one system.
+
+| Profile | Account | Home | Systems | For |
+| --- | --- | --- | --- | --- |
+| `full-rodat` | `rodat` | `/home/rodat` | x86_64-linux, aarch64-linux | WSL, native Linux |
+| `agent-rodat` | `rodat` | `/home/rodat` | x86_64-linux, aarch64-linux | servers |
+| `agent-root` | `root` | `/root` | x86_64-linux, aarch64-linux | Modal, Cloudflare, Colab, containers |
+| `agent-vercel` | `ubuntu` | `/vercel` | x86_64-linux, aarch64-linux | Vercel Sandbox |
+| `full-tomas` | `tomas` | `/Users/tomas` | aarch64-darwin | macOS |
+| `agent-tomas` | `tomas` | `/Users/tomas` | aarch64-darwin | macOS, agents only |
+
+The two tiers:
+
+- **agent** (2.6 GiB unpacked): Claude Code, Codex and Pi with their Doppler
+  launchers, `gh` and git, Node, Python, uv, and the command-line tools the agents
+  call (ripgrep, fd, jq, ast-grep, tmux, bubblewrap, ...).
+- **full** (5.0 GiB): agent plus the workstation: Neovim with its language
+  servers, devenv and direnv, `nh`, the Nix tooling, `twg`, `jiradiff`, `modal`,
+  dagu, brain and cns.
+
+The profiles are listed in `profiles` in `flake.nix`; a module belongs to a tier
+in `home.nix`. `nix build .#agent-root` builds one.
+
+## A new machine or sandbox
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/nothumancode/home/main/bootstrap.sh | bash
+```
+
+`bootstrap.sh` puts the account on the generation CI built for it:
+
+1. Without Nix, it unpacks the official Nix binary release into `/nix` (as root,
+   or with `sudo` once to create `/nix` for the account). No installer runs.
+2. It looks up the store path of the profile (`agent-$USER` unless told
+   otherwise) on the [`generations` branch](#updates-and-the-cache).
+3. It downloads that path from the `thehuman` cache and runs its `activate`.
+
+Nothing is evaluated and nothing is built on the machine, so it takes seconds and
+it works where Nix cannot build at all (see [Why not `nix run`](#why-not-nix-run)).
+Run it again, or `hm-bootstrap`, to move to the newest generation.
+
+| Option | Effect |
+| --- | --- |
+| `--tier full` | the workstation profile, `full-$USER` |
+| `--profile NAME` | any profile by name |
+| `--rev COMMIT` | the generation of that commit instead of the latest of `main` |
+| `--path STORE_PATH` | that generation, without a lookup |
+| `--warm` | also download what the agents fetch on first start (`hm-warm`: Pi's extensions, 360 MiB); for images and snapshots |
+| `--build` | evaluate and build for this account instead (below) |
+
+A command started without a login shell (most sandbox `exec` calls) needs
+`PATH="$HOME/.nix-profile/bin:$PATH"`.
+
+### Workstations
+
+On WSL, native Linux or macOS, install Nix with a daemon first
+(`curl -fsSL https://install.determinate.systems/nix | sh -s -- install`), trust
+the cache once ([AGENTS.md](AGENTS.md)), then either run the bootstrap with
+`--tier full` or switch from the flake:
+
+```sh
+nix run github:nothumancode/home        # the profile of $USER on this system
+HM_PROFILE=agent-rodat nix run github:nothumancode/home
+```
+
+With a checkout in `~/.config/home-manager`, `hm-switch` does the same from the
+working tree. `home-manager switch --flake .` and `nh home switch .` work bare
+too: they find `homeConfigurations.$USER` for the system they run on.
+
+### Another account
+
+An account without a profile builds its own generation from the same modules:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/nothumancode/home/main/bootstrap.sh | bash -s -- --build --tier full
+```
+
+To keep it, add the account to `profiles` in `flake.nix` (CI then builds and
+publishes it), or call `mkHome` from another flake:
+
+```nix
+inputs.home.url = "github:nothumancode/home";
+# ...
+homeConfigurations.me = inputs.home.lib.mkHome {
+  system = "x86_64-linux";
+  username = "me";
+  homeDirectory = "/home/me";
+  tier = "full"; # or "agent"
+  modules = [ ./my-extras.nix ];
+};
+```
 
 ## Sandboxes
 
-A sandbox activates once, at creation (or in its image build). It needs only Nix:
+Each platform has a launcher in [`sandboxes/`](sandboxes) that bakes the agent
+profile into the platform's own image or snapshot, then starts sandboxes from it
+with nothing left to install. `sandboxes/verify.sh` is the check they all run:
+every tool starts and, with `--agents`, Claude Code, Codex and Pi each answer a
+prompt and `gh` is logged in.
 
-```sh
-nix run github:nothumancode/home
-```
+| Platform | Account | Bake | Start from it |
+| --- | --- | --- | --- |
+| Modal | `root` | `python sandboxes/modal/home.py build` (image build, 98 s) | `... home.py run [--agents]`: sandbox up in 0.7 s |
+| Vercel Sandbox | `ubuntu` (`/vercel`) | `sandboxes/vercel/home.sh build` (snapshot, 61 s) | `... home.sh run SNAPSHOT [--agents]` |
+| Cloudflare | `root` | `python sandboxes/cloudflare/home.py deploy`, then `build NAME` (snapshot, 144 s) | `... home.py run NAME --snapshot ID [--agents]` |
+| Google Colab | `root` | none | the bootstrap line in a cell |
 
-That works as is for a user named `rodat` with home `/home/rodat`. Where the
-platform lets you pick the user, create that one (Vercel Sandbox:
-`sandbox.createUser('rodat')`, then run commands through the returned handle).
+Measured on 2026-11-28 with the agent profile; `main` before this layout is the
+comparison:
 
-Where it does not (Modal always runs as root and ignores `USER`), alias the home
-instead. Home Manager only checks `$USER` and that `$HOME` is the expected
-directory, so:
+| | Before | Now |
+| --- | --- | --- |
+| Modal, default runtime (gVisor) | fails: the installer and every Nix build die | 11 s from a bare container to an activated profile |
+| Modal, `runtime="vm"` | 30 s (install 4 s, `nix run` 26 s) | same bootstrap; not needed any more |
+| Vercel Sandbox, bare Ubuntu image | not possible as documented | 20 s |
+| Cloudflare container, managed Debian image | not covered | 58 s |
+| Downloaded and unpacked | 5.2 GiB | 2.6 GiB (agent), 5.0 GiB (full) |
+| Pi's first start | 28 s | 3 s after `--warm` |
+| Evaluation and builds on the machine | flake fetch, evaluation, two builds | none |
 
-```sh
-mkdir -p /home && ln -s "$HOME" /home/rodat   # with sudo when not root
-USER=rodat HOME=/home/rodat nix run github:nothumancode/home
-```
+Without a baked image, the bootstrap line itself is the whole setup, at the cost
+above per sandbox.
 
-The files land in the real home, so later shells need no special environment.
-Use the same command to update a running sandbox.
-
-To log `gh` in during that activation, give it Doppler access
-([Secrets](#secrets)), for example a `DOPPLER_TOKEN` through the platform's
-secret mechanism. Leave it out of image
-builds: headless `gh` keeps its token in plain text in `~/.config/gh/hosts.yml`,
-so the image would carry it. Give the running sandbox `DOPPLER_TOKEN` and rerun
-the switch there, or give it `GH_TOKEN`, which `gh` and its git credential
-helper read directly.
-
-### Modal
-
-Modal runs as root, so the image uses the alias above. Pin the configuration to
-a commit: Modal reuses a cached layer until its definition changes.
+In a Colab cell (not run on Colab itself; CI runs the same steps as root in an
+`ubuntu:22.04` container, Colab's base):
 
 ```python
-image = (
-    modal.Image.debian_slim()
-    .apt_install("ca-certificates", "curl", "git", "gnupg")
-    # Modal's builder fails the installer's first Nix build unless its output goes to a file.
-    .run_commands(
-        "curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix"
-        " | sh -s -- install linux --extra-conf 'sandbox = false' --init none --no-confirm"
-        " >/tmp/nix-install.log 2>&1 || { cat /tmp/nix-install.log; exit 1; }"
-    )
-    .run_commands(
-        "mkdir -p /home && ln -s /root /home/rodat"
-        " && PATH=/nix/var/nix/profiles/default/bin:$PATH USER=rodat HOME=/home/rodat"
-        " nix run github:nothumancode/home/<commit>"
-    )
-    # The activated profile first, so commands in the sandbox find its tools.
-    .env({"PATH": "/home/rodat/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"})
-)
+!curl -fsSL https://raw.githubusercontent.com/nothumancode/home/main/bootstrap.sh | bash
+import os; os.environ["PATH"] = "/root/.nix-profile/bin:" + os.environ["PATH"]
 ```
 
-Then `modal shell <sandbox-id>` opens a shell in a sandbox created from it.
+### Secrets in a sandbox
+
+An image or snapshot holds no secret: build it without `DOPPLER_TOKEN`. Give the
+token to the commands that need it, through the platform's per-command mechanism,
+as the launchers do (`modal.Secret.from_dict` on `exec`, standard input on
+Vercel, the `env` of one `exec` on Cloudflare). Each agent launcher then reads
+its own Doppler config ([Secrets](#secrets)).
+
+`gh` is logged in by activation. A sandbox from an image was activated without a
+token, so run it once more with one; it takes two seconds:
+
+```sh
+DOPPLER_TOKEN=... ~/.local/state/home-manager/gcroots/current-home/activate
+```
+
+Headless `gh` keeps its token in plain text in `~/.config/gh/hosts.yml`: do that
+in the running sandbox, never before a snapshot.
+
+### Why not `nix run`
+
+Modal builds images and runs default sandboxes on gVisor. There, reading a
+pseudo-terminal before its other end is open fails where Linux waits, and Nix
+does exactly that when it starts a builder
+([gVisor #13738](https://github.com/google/gvisor/issues/13738); fixed upstream
+on 2026-11-24, not yet on Modal). So every derivation build fails with
+`unexpected EOF reading a line`, and so do the Nix installers, which build a
+profile. Downloads from a cache are unaffected, which is all `bootstrap.sh` does.
+`nix run github:nothumancode/home` evaluates and builds a wrapper first; use it on
+workstations, or on Modal with `runtime="vm"`.
 
 ## Neovim
 
@@ -89,12 +194,23 @@ Font is needed.
 
 ## Updates and the cache
 
-CI builds every push to `main` and pushes the result to the `thehuman` Cachix
-cache; pull requests build without pushing. Every Monday the **Update
-flake.lock** workflow opens a pull request with new input revisions and starts a
-CI run on its branch, so the new generation is cached before you merge and run
-`hm-switch` (or `nix run github:nothumancode/home` on a machine without a
-checkout).
+CI builds every profile on a native runner per system (x86_64-linux,
+aarch64-linux, aarch64-darwin), pushes the results to the `thehuman` Cachix cache
+and then proves them: `bootstrap.sh` in bare Debian and Ubuntu containers as
+root, and `bootstrap.sh --build` for the runner's own account on Linux and macOS.
+
+The store path of every profile is then written to the
+[`generations`](https://github.com/nothumancode/home/tree/generations) branch,
+which is where `bootstrap.sh` looks:
+
+- `by-rev/<commit>/<system>/<profile>` for every build (pull requests from this
+  repository included), so `--rev <commit>` tests a branch before it merges;
+- `latest/<system>/<profile>` for `main`, whose paths are also pinned in Cachix
+  (the last three per profile) so the cache keeps them.
+
+Every Monday the **Update flake.lock** workflow opens a pull request with new
+input revisions and starts a CI run on its branch, so the new generations are
+cached before you merge and run `hm-switch` or the bootstrap.
 
 ## Secrets
 
@@ -112,9 +228,9 @@ config's secrets:
 | `claude` | `agents`/`claude-code` |
 | `pi` | `agents`/`pi` |
 | `codex` | `agents`/`codex` |
-| `twg` | `tools`/`atlassian` |
-| `modal` | `tools`/`modal` |
-| `hm-switch --push` (`cachix push`) | `tools`/`nix` |
+| `twg` (full tier) | `tools`/`atlassian` |
+| `modal` (full tier) | `tools`/`modal` |
+| `hm-switch --push` (`cachix push`, full tier) | `tools`/`nix` |
 
 Without Doppler auth a launcher starts the command without secrets, so a login
 the tool stored itself still works. A bare `doppler run` or `doppler secrets`
@@ -180,7 +296,8 @@ it already has and prints how to fix it. A fresh machine or sandbox therefore
 needs only Doppler access for its first activation:
 
 ```sh
-read -rs DOPPLER_TOKEN; export DOPPLER_TOKEN; nix run github:nothumancode/home
+read -rs DOPPLER_TOKEN; export DOPPLER_TOKEN
+curl -fsSL https://raw.githubusercontent.com/nothumancode/home/main/bootstrap.sh | bash
 ```
 
 Over SSH, send a service account token that can read `tools`/`gh` and
