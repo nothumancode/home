@@ -3,6 +3,7 @@
   lib,
   pkgs,
   dopplerLib,
+  tier,
   ...
 }:
 
@@ -194,6 +195,9 @@ in
         args = [ "mcp" ];
         description = "Run POSIX-like commands to explore remote github repos.";
       };
+    }
+    # cns is a workstation service (home.nix).
+    // lib.optionalAttrs (tier == "full") {
       cns = {
         type = "stdio";
         command = "cns";

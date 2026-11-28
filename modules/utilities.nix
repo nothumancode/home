@@ -4,10 +4,13 @@
   pkgs,
   remoteFlake,
   dopplerLib,
+  flakeConfiguration,
+  tier,
   ...
 }:
 
 let
+  full = tier == "full";
   localFlakeDir = "${config.xdg.configHome}/home-manager";
 
   # Commands that need credentials get their own Doppler config.
@@ -54,7 +57,9 @@ let
 
       if [[ -f ${lib.escapeShellArg "${localFlakeDir}/flake.nix"} ]]; then
         # rom in nh 4.5 warns on Determinate Nix activity 10113. Use native progress by default.
-        NH_ROM="''${NH_ROM:-0}" ${lib.getExe config.programs.nh.package} home switch -b backup ${lib.escapeShellArg localFlakeDir} "''${args[@]}"
+        NH_ROM="''${NH_ROM:-0}" ${lib.getExe config.programs.nh.package} home switch -b backup ${
+          lib.optionalString (flakeConfiguration != null) "-c ${lib.escapeShellArg flakeConfiguration}"
+        } ${lib.escapeShellArg localFlakeDir} "''${args[@]}"
       else
         # No checkout: run the flake's own switch app at the latest remote revision.
         # The repository is public; a token, when there is one, only avoids anonymous
@@ -63,7 +68,11 @@ let
         if [[ -n "$token" ]]; then
           export NIX_CONFIG="''${NIX_CONFIG:-}"$'\n'"extra-access-tokens = github.com=$token"
         fi
-        nix run --refresh ${lib.escapeShellArg remoteFlake} -- "''${args[@]}"
+        ${
+          lib.optionalString (
+            flakeConfiguration != null
+          ) "HM_PROFILE=${lib.escapeShellArg flakeConfiguration} "
+        }nix run --refresh ${lib.escapeShellArg remoteFlake} -- "''${args[@]}"
       fi
 
       if [[ "$push" == true && "$dry_run" == false ]]; then
@@ -169,58 +178,70 @@ in
 
   # Daily tools only. Project toolchains (Go, gcc/make/pkg-config, pnpm, bun,
   # TypeScript, pinned Pythons) come from each project's own environment; anything
-  # else runs once with `, <command>` (nix-index-database comma).
-  home.packages = with pkgs; [
-    hmCheck
-    hmFmt
-    hmSwitch
+  # else runs once with `, <command>` (nix-index-database comma, workstations) or
+  # `nix run nixpkgs#<package>`.
+  home.packages =
+    with pkgs;
+    [
+      # Moves this account to the latest generation CI built, without evaluating (README).
+      (writeShellScriptBin "hm-bootstrap" (builtins.readFile ../bootstrap.sh))
 
-    # Runtimes for scripts and agents (npx-launched MCP servers, ad-hoc Python)
-    nodejs_24
-    python3
+      # Runtimes for scripts and agents (npx-launched MCP servers, ad-hoc Python)
+      nodejs_24
+      python3
 
-    # Code intelligence, structured data, and task runners
-    ast-grep
-    hunk
-    just
-    lefthook
-    poppler-utils # pdftoppm/pdftotext for agent document skills
-    sd
-    sqlite
-    watchexec
-    yq-go
+      # Code intelligence, structured data, and task runners
+      ast-grep
+      just
+      sd
+      sqlite
+      yq-go
 
-    # Secrets, security scanning, and Nix workflow tooling
-    age
-    cachix
-    gitleaks
-    nix-output-monitor
-    nix-tree
-    nvd
-    sops
+      # Terminal, network, archive, and diagnostic utilities
+      curl
+      file
+      gnutar
+      lsof
+      openssh
+      rsync
+      tree
+      unzip
+      wget
+      xz
+      zip
+      zstd
+    ]
+    # bubblewrap is the sandbox Claude Code and Codex run commands in.
+    ++ lib.optionals stdenv.hostPlatform.isLinux [
+      bubblewrap
+      iproute2
+      psmisc
+    ]
+    # Workstations only: maintaining this flake, interactive tools, and CLIs with their
+    # own large runtimes.
+    ++ lib.optionals full [
+      hmCheck
+      hmFmt
+      hmSwitch
 
-    # Modal CLI with its token from Doppler
-    modalWithToken
+      hunk
+      lefthook
+      poppler-utils # pdftoppm/pdftotext for agent document skills
+      watchexec
 
-    # Terminal, network, archive, and diagnostic utilities
-    btop
-    curl
-    dnsutils
-    file
-    gnutar
-    lsof
-    openssh
-    rsync
-    tree
-    unzip
-    wget
-    xz
-    zip
-    zstd
+      # Secrets, security scanning, and Nix workflow tooling
+      age
+      cachix
+      gitleaks
+      nix-output-monitor
+      nix-tree
+      nvd
+      sops
 
-    # Linux-only (every target is Linux)
-    bubblewrap
-    iproute2
-    psmisc
-  ];
+      # Modal CLI with its token from Doppler
+      modalWithToken
+
+      btop
+      dnsutils
+    ];
 }

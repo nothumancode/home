@@ -15,7 +15,14 @@
     clean = {
       enable = true;
       dates = "daily";
-      extraArgs = "--keep 10 --keep-since 3d --keep-one";
+      # A list: launchd passes a string to nh as one argument.
+      extraArgs = [
+        "--keep"
+        "10"
+        "--keep-since"
+        "3d"
+        "--keep-one"
+      ];
     };
   };
 }
