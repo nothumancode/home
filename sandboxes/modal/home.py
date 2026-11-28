@@ -80,12 +80,12 @@ def build(args: argparse.Namespace) -> None:
         modal.Image.debian_slim()
         .apt_install("ca-certificates", "curl", "less", "procps", "xz-utils")
         .add_local_file(REPO / "bootstrap.sh", "/opt/home/bootstrap.sh", copy=True)
+        .env({"PATH": PATH, "USER": "root", "IS_SANDBOX": "1"})
         .run_commands(
             f"bash /opt/home/bootstrap.sh '{generation}'",
             # What the agents would otherwise download on their first start.
-            "/root/.nix-profile/bin/hm-warm",
+            "hm-warm",
         )
-        .env({"PATH": PATH, "USER": "root", "IS_SANDBOX": "1"})
     )
     with modal.enable_output():
         built = image.build(app())
