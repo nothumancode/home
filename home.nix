@@ -9,7 +9,8 @@
 }:
 
 let
-  # The workstation tier; the agent tier is everything outside the `full` blocks.
+  # The workstation tier; the agent tier is everything outside the `full` blocks. The
+  # `lazy` tier is the agent tier with the agents downloaded on first use (modules/lazy.nix).
   full = tier == "full";
   inherit (pkgs.stdenv.hostPlatform) isLinux;
 in
@@ -27,6 +28,7 @@ in
     ./modules/doppler.nix
     ./modules/gh.nix
     ./modules/git.nix
+    ./modules/lazy.nix
     ./modules/pi-coding-agent.nix
     ./modules/tmux.nix
     ./modules/utilities.nix

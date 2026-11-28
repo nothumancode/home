@@ -103,6 +103,8 @@
       # A Home Manager generation is built for one system, one account and one tier:
       #   agent  the coding agents, their secrets and the command-line tools they call, for
       #          sandboxes, containers and servers
+      #   lazy   agent, but Claude Code, Codex, Pi and bun are downloaded the first time
+      #          they run: the smallest start for a sandbox that uses one agent
       #   full   agent plus the workstation: Neovim, devenv, nh, Nix tooling, services
       # Other accounts call `lib.mkHome` from their own flake (see README).
       mkHome =
@@ -118,6 +120,7 @@
         }:
         assert lib.assertOneOf "tier" tier [
           "agent"
+          "lazy"
           "full"
         ];
         home-manager.lib.homeManagerConfiguration {
@@ -171,10 +174,20 @@
               username = "root";
               homeDirectory = "/root";
             };
+            lazy-root = {
+              username = "root";
+              homeDirectory = "/root";
+              tier = "lazy";
+            };
             # Vercel Sandbox's default account on its Ubuntu images.
             agent-vercel = {
               username = "ubuntu";
               homeDirectory = "/vercel";
+            };
+            lazy-vercel = {
+              username = "ubuntu";
+              homeDirectory = "/vercel";
+              tier = "lazy";
             };
           };
 

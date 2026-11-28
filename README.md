@@ -14,14 +14,20 @@ A profile is one Home Manager generation: `<tier>-<account>` on one system.
 | `agent-rodat` | `rodat` | `/home/rodat` | x86_64-linux, aarch64-linux | servers |
 | `agent-root` | `root` | `/root` | x86_64-linux, aarch64-linux | Modal, Cloudflare, Colab, containers |
 | `agent-vercel` | `ubuntu` | `/vercel` | x86_64-linux, aarch64-linux | Vercel Sandbox |
+| `lazy-root`, `lazy-vercel` | as above | as above | x86_64-linux, aarch64-linux | the same two, smallest start |
 | `full-tomas` | `tomas` | `/Users/tomas` | aarch64-darwin | macOS |
 | `agent-tomas` | `tomas` | `/Users/tomas` | aarch64-darwin | macOS, agents only |
 
-The two tiers:
+The tiers:
 
 - **agent** (2.6 GiB unpacked): Claude Code, Codex and Pi with their Doppler
   launchers, `gh` and git, Node, Python, uv, and the command-line tools the agents
   call (ripgrep, fd, jq, ast-grep, tmux, bubblewrap, ...).
+- **lazy** (1.1 GiB): agent, but Claude Code, Codex, Pi and bun are stand-ins
+  that download the real package the first time they run (`modules/lazy.nix`).
+  Only what a sandbox uses is ever fetched. It pays on a slow link and costs a
+  little on a fast one (numbers under [Sandboxes](#sandboxes)); a baked image or
+  snapshot wants `agent`.
 - **full** (5.0 GiB): agent plus the workstation: Neovim with its language
   servers, devenv and direnv, `nh`, the Nix tooling, `twg`, `jiradiff`, `modal`,
   dagu, brain and cns.
@@ -50,6 +56,7 @@ Run it again, or `hm-bootstrap`, to move to the newest generation.
 | Option | Effect |
 | --- | --- |
 | `--tier full` | the workstation profile, `full-$USER` |
+| `--tier lazy` | the agents download on first use, `lazy-$USER` |
 | `--profile NAME` | any profile by name |
 | `--rev COMMIT` | the generation of that commit instead of the latest of `main` |
 | `--path STORE_PATH` | that generation, without a lookup |
@@ -127,7 +134,16 @@ comparison:
 | Evaluation and builds on the machine | flake fetch, evaluation, two builds | none |
 
 Without a baked image, the bootstrap line itself is the whole setup, at the cost
-above per sandbox.
+above per sandbox. There the `lazy` tier trades download now for download on
+first use. From a bare container to Claude Code's first reply:
+
+| | `agent` | `lazy` |
+| --- | --- | --- |
+| Modal (gVisor) | 12 s + 2 s | 11 s + 7 s |
+| Cloudflare | 65 s + 5 s | 42 s + 9 s |
+| Store after that reply | 2.6 GiB | 1.5 GiB |
+
+So `lazy` is worth it on Cloudflare (19 s sooner) and not on Modal (3 s later).
 
 In a Colab cell (not run on Colab itself; CI runs the same steps as root in an
 `ubuntu:22.04` container, Colab's base):

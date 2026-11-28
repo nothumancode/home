@@ -1,7 +1,7 @@
 {
-  lib,
   pkgs,
   dopplerLib,
+  onFirstUse,
   ...
 }:
 
@@ -10,7 +10,7 @@ let
     name = "claude";
     project = "agents";
     config = "claude-code";
-    program = lib.getExe pkgs.claude-code;
+    program = onFirstUse.exe pkgs.claude-code;
   };
 in
 {

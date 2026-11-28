@@ -31,7 +31,7 @@ Usage: bootstrap.sh [options]
 Activates a prebuilt Home Manager generation for this account.
 
   --profile NAME   profile to activate (default: agent-\$USER; see the README for the list)
-  --tier TIER      agent (default) or full: shorthand for --profile TIER-\$USER
+  --tier TIER      agent (default), lazy or full: shorthand for --profile TIER-\$USER
   --rev COMMIT     generation of that commit of $repo instead of the latest of main
   --path PATH      activate this store path; skips the lookup
   --build          evaluate and build for this account instead of downloading a prebuilt
@@ -80,7 +80,7 @@ while (($#)); do
   esac
   shift
 done
-case "$tier" in agent | full) ;; *) die "--tier is agent or full" ;; esac
+case "$tier" in agent | lazy | full) ;; *) die "--tier is agent, lazy or full" ;; esac
 
 started=$(date +%s)
 step_started=$started
@@ -242,12 +242,13 @@ else
     path=$(curl -fsSL --retry 3 "$pointer" 2>/dev/null | head -n 1) ||
       die "no prebuilt generation at $pointer." \
         "Profiles exist per account (README); for any other account use --build."
+    say "$profile for $system"
   fi
   case "$path" in
     /nix/store/*-home-manager-generation) ;;
     *) die "not a Home Manager generation: $path" ;;
   esac
-  say "downloading $profile for $system: $path"
+  say "downloading $path"
   state=${XDG_STATE_HOME:-$HOME/.local/state}/home-manager
   mkdir -p "$state"
   # Rooted until activation registers the generation; replaced by the next run.

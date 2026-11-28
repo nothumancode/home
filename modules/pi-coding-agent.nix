@@ -3,6 +3,7 @@
   lib,
   pkgs,
   dopplerLib,
+  onFirstUse,
   tier,
   ...
 }:
@@ -16,7 +17,7 @@ let
   piWrapper = dopplerLib.withSyncedFile {
     name = "pi";
     preset = "pi";
-    program = lib.getExe pkgs.pi-coding-agent;
+    program = onFirstUse.exe pkgs.pi-coding-agent;
   };
 
   piWithSystemPrompt = pkgs.writeShellApplication {
@@ -112,7 +113,7 @@ in
     package = piWithSystemPrompt;
 
     # Everything else Pi calls (ast-grep, fd, git, jq, node, ripgrep) is global.
-    extraPackages = [ pkgs.bun ];
+    extraPackages = [ (onFirstUse.package pkgs.bun) ];
 
     settings = {
       inherit defaultModel;
