@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Checks an activated profile: every tool an agent sandbox needs starts. With --agents
-# (and DOPPLER_TOKEN in the environment) it also asks each coding agent for a reply and
-# checks the GitHub login, which is what "the agents work" means.
+# Checks an activated profile: the tools start. With --agents (and DOPPLER_TOKEN in the
+# environment) it also asks each coding agent for a reply and checks the GitHub login,
+# which is what "the agents work" means.
 #
 #   bash sandboxes/verify.sh [--agents]
 set -uo pipefail
@@ -22,7 +22,7 @@ report() {
   fi
 }
 
-for tool in nix git gh doppler claude codex pi node python3 rg jq tmux; do
+for tool in nix git gh doppler claude codex pi cns nvim node python3 rg jq tmux; do
   flag=--version
   if [[ $tool == tmux ]]; then
     flag=-V

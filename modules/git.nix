@@ -2,14 +2,9 @@
   config,
   lib,
   pkgs,
-  tier,
   ...
 }:
 
-let
-  # difftastic (86 MiB) is an interactive tool: workstations only.
-  difftastic = tier == "full";
-in
 {
   home.packages = [ pkgs.git-absorb ];
 
@@ -55,7 +50,7 @@ in
           autoStash = true;
         };
 
-        alias = lib.mkIf difftastic {
+        alias = {
           dft = "difftool";
         };
 
@@ -64,15 +59,15 @@ in
           colorMoved = "default";
           mnemonicPrefix = true;
           renames = true;
-          tool = lib.mkIf difftastic "difftastic";
+          tool = "difftastic";
         };
 
-        difftool = lib.mkIf difftastic {
+        difftool = {
           prompt = false;
           difftastic.cmd = ''${lib.getExe config.programs.difftastic.package} "$LOCAL" "$REMOTE"'';
         };
 
-        pager.difftool = lib.mkIf difftastic true;
+        pager.difftool = true;
 
         merge = {
           conflictStyle = "zdiff3";
@@ -104,7 +99,7 @@ in
     };
 
     # Installed for difft and git difftool (git dft) alongside delta's TTY pager.
-    difftastic.enable = difftastic;
+    difftastic.enable = true;
 
     lazygit = {
       enable = true;

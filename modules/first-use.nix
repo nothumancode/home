@@ -1,20 +1,17 @@
 {
   cachixConfig,
+  config,
   lib,
   pkgs,
-  tier,
   ...
 }:
 
 let
-  lazy = tier == "lazy";
-
   # A command that stands in for a package and downloads it from the binary cache the
-  # first time it runs. The stand-in names the package's store path without depending on
-  # it, so the generation does not contain the package. Only a download: this works under
-  # gVisor too. CI builds the same package for the `agent` profiles of the same commit,
-  # which is what puts it in the cache.
-  onFirstUse =
+  # first time it runs. It names the package's store path without depending on it, so
+  # the generation does not contain the package. CI builds `checks.first-use`, which is
+  # what puts the package in the cache.
+  standIn =
     package:
     let
       exe = builtins.unsafeDiscardStringContext (lib.getExe package);
@@ -25,7 +22,7 @@ let
       if [[ ! -e ${exe} ]]; then
         echo "${baseNameOf exe}: downloading ${package.name} (first use)" >&2
         PATH="$PATH:$HOME/.nix-profile/bin:/nix/var/nix/profiles/default/bin"
-        roots="''${XDG_STATE_HOME:-$HOME/.local/state}/home-manager/on-first-use"
+        roots="''${XDG_STATE_HOME:-$HOME/.local/state}/home-manager/first-use"
         mkdir -p "$roots"
         nix-store --realise ${storePath} --add-root "$roots/${baseNameOf exe}" \
           --option extra-substituters ${lib.escapeShellArg (lib.head cachixConfig.substituters)} \
@@ -36,10 +33,23 @@ let
     '';
 in
 {
-  # `onFirstUse.package pkgs.foo` is pkgs.foo, or in the `lazy` tier its stand-in;
-  # `onFirstUse.exe` is the path of its main program.
-  _module.args.onFirstUse = {
-    package = package: if lazy then onFirstUse package else package;
-    exe = package: lib.getExe (if lazy then onFirstUse package else package);
+  options.firstUse = {
+    packages = lib.mkOption {
+      type = lib.types.attrsOf lib.types.package;
+      default = { };
+      description = ''
+        Project tools that are not needed on every machine: each is downloaded the first
+        time its command runs instead of with the profile.
+      '';
+    };
+    commands = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      readOnly = true;
+      description = "For each of `packages`, the command to run in its place.";
+    };
   };
+
+  config.firstUse.commands = lib.mapAttrs (
+    _: package: lib.getExe (standIn package)
+  ) config.firstUse.packages;
 }

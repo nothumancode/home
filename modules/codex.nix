@@ -1,7 +1,7 @@
 {
+  lib,
   pkgs,
   dopplerLib,
-  onFirstUse,
   ...
 }:
 
@@ -12,7 +12,7 @@ let
   codexWrapper = dopplerLib.withSyncedFile {
     name = "codex";
     preset = "codex";
-    program = onFirstUse.exe pkgs.codex;
+    program = lib.getExe pkgs.codex;
   };
 in
 {

@@ -3,8 +3,6 @@
   lib,
   pkgs,
   dopplerLib,
-  onFirstUse,
-  tier,
   ...
 }:
 
@@ -17,7 +15,7 @@ let
   piWrapper = dopplerLib.withSyncedFile {
     name = "pi";
     preset = "pi";
-    program = onFirstUse.exe pkgs.pi-coding-agent;
+    program = lib.getExe pkgs.pi-coding-agent;
   };
 
   piWithSystemPrompt = pkgs.writeShellApplication {
@@ -113,7 +111,7 @@ in
     package = piWithSystemPrompt;
 
     # Everything else Pi calls (ast-grep, fd, git, jq, node, ripgrep) is global.
-    extraPackages = [ (onFirstUse.package pkgs.bun) ];
+    extraPackages = [ pkgs.bun ];
 
     settings = {
       inherit defaultModel;
@@ -197,9 +195,6 @@ in
           args = [ "mcp" ];
           description = "Run POSIX-like commands to explore remote github repos.";
         };
-      }
-      # cns is a workstation service (home.nix).
-      // lib.optionalAttrs (tier == "full") {
         cns = {
           type = "stdio";
           command = "cns";
@@ -210,8 +205,8 @@ in
     };
 
     # Pi installs the packages above (360 MiB from npm) the first time it starts. `hm-warm`
-    # does it ahead of time, without a login: run it when preparing an image or snapshot
-    # (`bootstrap.sh --warm`). Claude Code and Codex fetch nothing sizeable on first start.
+    # does it ahead of time, without a login: the Modal image build runs it. Claude Code
+    # and Codex fetch nothing sizeable on first start.
     packages = [
       (pkgs.writeShellScriptBin "hm-warm" ''
         set -euo pipefail

@@ -3,52 +3,43 @@
   inputs,
   lib,
   pkgs,
-  tier,
   unfreePackages,
   ...
 }:
 
 let
-  # The workstation tier; the agent tier is everything outside the `full` blocks. The
-  # `lazy` tier is the agent tier with the agents downloaded on first use (modules/lazy.nix).
-  full = tier == "full";
-  inherit (pkgs.stdenv.hostPlatform) isLinux;
+  inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux system;
 in
 {
   # switches off 'man home-configuration.nix'
   manual.manpages.enable = false;
 
-  # Every profile: the coding agents, their secrets and the tools they call.
   imports = [
     inputs.wit.homeManagerModules.default
-    inputs.doppler.homeManagerModules.default
-    ./modules/bash.nix
-    ./modules/claude-code.nix
-    ./modules/codex.nix
-    ./modules/doppler.nix
-    ./modules/gh.nix
-    ./modules/git.nix
-    ./modules/lazy.nix
-    ./modules/pi-coding-agent.nix
-    ./modules/tmux.nix
-    ./modules/utilities.nix
-    ./modules/wit.nix
-  ]
-  # Workstations only. A sandbox downloads none of this (see README, "Profiles").
-  ++ lib.optionals full [
     inputs.capnshell.homeModules.default
     inputs.twg.homeManagerModules.default
     inputs.brain.homeManagerModules.default
+    inputs.doppler.homeManagerModules.default
     inputs.nix-index-database.homeModules.nix-index
+    ./modules/bash.nix
     ./modules/brain.nix
+    ./modules/claude-code.nix
+    ./modules/codex.nix
     ./modules/dagu.nix
     ./modules/dev-tools.nix
     ./modules/direnv.nix
+    ./modules/doppler.nix
+    ./modules/first-use.nix
+    ./modules/gh.nix
+    ./modules/git.nix
     ./modules/jiradiff.nix
     ./modules/neovim.nix
     ./modules/nh.nix
+    ./modules/pi-coding-agent.nix
+    ./modules/tmux.nix
     ./modules/twg.nix
-    ./modules/workstation.nix
+    ./modules/utilities.nix
+    ./modules/wit.nix
   ];
 
   home = {
@@ -57,14 +48,12 @@ in
     sessionPath = [ "$HOME/.local/bin" ];
 
     sessionVariables = {
+      EDITOR = "nvim";
+      VISUAL = "nvim";
       PAGER = "less";
       LESS = "-FRX";
       NODE_USE_SYSTEM_CA = "1";
       UV_SYSTEM_CERTS = "true";
-    }
-    // lib.optionalAttrs full {
-      EDITOR = "nvim";
-      VISUAL = "nvim";
     };
   };
 
@@ -84,12 +73,6 @@ in
       ];
     }
   );
-
-  # The agent tier has no user services, and its targets often have no systemd at all.
-  systemd.user.enable = lib.mkIf (!full) false;
-
-  # Manual pages of every package: workstations only.
-  programs.man.enable = full;
 
   xdg = {
     enable = true;
@@ -111,19 +94,31 @@ in
     };
   };
 
-  # Pin nixpkgs in the user flake registry so nix shell/run nixpkgs#... resolves against
-  # the locked revision. A workstation keeps the source in its closure (210 MiB), so that
-  # works at once and offline; the agent tier names the same tarball and fetches it on
-  # first use.
-  nix.registry.nixpkgs =
-    if full then
-      { flake = inputs.nixpkgs; }
-    else
-      {
-        to = {
-          inherit ((lib.importJSON ./flake.lock).nodes.nixpkgs.locked) type url narHash;
-        };
-      };
+  # Pin nixpkgs in the user flake registry so nix shell/run nixpkgs#... resolves
+  # immediately against the locked store input.
+  nix.registry.nixpkgs.flake = inputs.nixpkgs;
 
-  programs.home-manager.enable = true;
+  # The peer daemon you reach every machine through. A systemd or launchd service; a
+  # sandbox has neither, so sandboxes/modal/home.py starts it there with `cns up`.
+  services.cns = {
+    enable = true;
+    # One of capnshell's own tests ("a named shell session says whether a command has its
+    # terminal") fails in the macOS build sandbox. Build it without its test phase there
+    # until that is fixed in capnshell.
+    package = lib.mkIf isDarwin (
+      inputs.capnshell.packages.${system}.default.overrideAttrs { doCheck = false; }
+    );
+    environment = {
+      NODE_USE_SYSTEM_CA = "1";
+      UV_SYSTEM_CERTS = "true";
+    };
+  };
+
+  programs = {
+    home-manager.enable = true;
+
+    # command-not-found names the package for a missing command; `, <cmd>` runs it once.
+    nix-index.enable = true;
+    nix-index-database.comma.enable = true;
+  };
 }

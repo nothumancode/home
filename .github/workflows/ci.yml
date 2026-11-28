@@ -18,13 +18,13 @@ concurrency:
 
 env:
   # The commit that is built. A pull request builds its own head, not the merge commit,
-  # so `bootstrap.sh --rev <head>` finds exactly that commit's generations.
+  # so the cache has exactly what `github:nothumancode/home/<head>` evaluates to.
   REV: ${{ github.event.pull_request.head.sha || github.sha }}
-  # Pull requests from forks get no secrets: they build, but push and publish nothing.
-  PUBLISH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+  # Pull requests from forks get no secrets: they build, but push nothing to the cache.
+  PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
-  # Builds every profile of one system on a native runner and pushes it to the cache.
+  # Builds every account of one system on a native runner and pushes it to the cache.
   build:
     name: build (${{ matrix.system }})
     strategy:
@@ -33,8 +33,6 @@ jobs:
         include:
           - system: x86_64-linux
             runner: ubuntu-24.04
-          - system: aarch64-linux
-            runner: ubuntu-24.04-arm
           - system: aarch64-darwin
             runner: macos-15
     runs-on: ${{ matrix.runner }}
@@ -55,203 +53,48 @@ jobs:
         with:
           name: thehuman
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          skipPush: ${{ env.PUBLISH != 'true' }}
+          skipPush: ${{ env.PUSH != 'true' }}
 
-      # Builds the checks of this system: every profile, formatting, lints, the Neovim
-      # test. --keep-going: one failing check does not hide the result of the others.
+      # Builds the checks of this system: every account, the packages downloaded on
+      # first use, formatting, lints, the Neovim test. --keep-going: one failing check
+      # does not hide the result of the others.
       - name: Check flake
         run: nix flake check --print-build-logs --keep-going
 
-      # One file per profile holding its store path. Evaluated, not read from a build
-      # result: Nix skips building a check that a cache already has.
-      - name: Record the generations
-        run: |
-          mkdir -p "generations/${{ matrix.system }}"
-          for profile in $(nix eval --json ".#packages.${{ matrix.system }}" --apply builtins.attrNames | jq -r '.[]'); do
-            nix eval --raw ".#packages.${{ matrix.system }}.$profile.outPath" >"generations/${{ matrix.system }}/$profile"
-            echo >>"generations/${{ matrix.system }}/$profile"
-            echo "$profile $(cat "generations/${{ matrix.system }}/$profile")"
-          done
-
-      - name: Upload the generations
-        uses: actions/upload-artifact@v7
-        with:
-          name: generations-${{ matrix.system }}
-          path: generations
-          retention-days: 7
-
-  # bootstrap.sh in bare containers, as the sandboxes run it: root, no Nix, no systemd.
-  # It downloads what `build` pushed, so it needs the cache to have it.
-  container:
-    name: bootstrap (${{ matrix.image }}, ${{ matrix.system }})
+  # bootstrap.sh in a bare container, as the Modal image build runs it: root, no Nix, no
+  # systemd, evaluating the commit and downloading what `build` pushed.
+  bootstrap:
     needs: build
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: debian:trixie-slim
-            system: x86_64-linux
-            runner: ubuntu-24.04
-          # Google Colab's base.
-          - image: ubuntu:22.04
-            system: x86_64-linux
-            runner: ubuntu-24.04
-          - image: debian:trixie-slim
-            system: aarch64-linux
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           ref: ${{ env.REV }}
 
-      - name: Download the generations
-        uses: actions/download-artifact@v8
-        with:
-          name: generations-${{ matrix.system }}
-          path: generations
-
       - name: Bootstrap and verify
         run: |
-          path=$(cat "generations/${{ matrix.system }}/agent-root")
-          docker run --rm -v "$PWD:/src:ro" "${{ matrix.image }}" bash -c "
+          docker run --rm -v "$PWD:/src:ro" debian:trixie-slim bash -c "
             set -euo pipefail
-            bash /src/bootstrap.sh --path '$path' --warm
+            apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl xz-utils >/dev/null
+            bash /src/bootstrap.sh 'github:$GITHUB_REPOSITORY/$REV#root'
             bash /src/sandboxes/verify.sh
           "
 
-  # bootstrap.sh --build for an account without a profile (the runner's), on a machine
-  # with a Nix daemon: the path a new workstation account takes, and the only activation
-  # CI can run on macOS.
-  account:
-    name: build for another account (${{ matrix.system }})
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - system: x86_64-linux
-            runner: ubuntu-24.04
-          - system: aarch64-darwin
-            runner: macos-15
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ env.REV }}
-
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v23
-        with:
-          extra-conf: |
-            access-tokens = github.com=${{ github.token }}
-
-      - name: Configure Cachix
-        uses: cachix/cachix-action@v17
-        with:
-          name: thehuman
-          skipPush: true
-
-      - name: Bootstrap and verify
-        run: |
-          bash bootstrap.sh --build --flake "path:$PWD"
-          bash sandboxes/verify.sh
-
-  # Publishes the store paths on the `generations` branch, where bootstrap.sh looks them
-  # up: by-rev/<commit>/<system>/<profile> for every build, latest/... for main.
-  publish:
-    needs: [build, container, account]
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    concurrency:
-      group: generations
-    steps:
-      - name: Download the generations
-        uses: actions/download-artifact@v8
-        with:
-          pattern: generations-*
-          merge-multiple: true
-          path: new
-
-      - name: Install Nix
-        if: github.ref == 'refs/heads/main'
-        uses: DeterminateSystems/nix-installer-action@v23
-
-      - name: Configure Cachix
-        if: github.ref == 'refs/heads/main'
-        uses: cachix/cachix-action@v17
-        with:
-          name: thehuman
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          skipPush: true
-
-      # A pin keeps a path out of the cache's garbage collection. Each profile keeps the
-      # generations of the last three commits of main.
-      - name: Pin the generations of main
-        if: github.ref == 'refs/heads/main'
-        run: |
-          for file in new/*/*; do
-            system=$(basename "$(dirname "$file")")
-            cachix pin thehuman "$(basename "$file")-$system" "$(cat "$file")" --keep-revisions 3
-          done
-
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git init -q generations
-          cd generations
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
-          # Another run may publish at the same time: start from the branch and retry.
-          for attempt in 1 2 3 4 5; do
-            if git fetch -q --depth 1 origin generations; then
-              git checkout -q -B generations FETCH_HEAD
-            else
-              git checkout -q --orphan generations
-              echo "Store paths of the Home Manager generations CI built. Written by .github/workflows/ci.yml; read by bootstrap.sh." >README.md
-            fi
-            mkdir -p "by-rev/$REV"
-            cp -R ../new/. "by-rev/$REV/"
-            if [[ $GITHUB_REF == refs/heads/main ]]; then
-              mkdir -p latest
-              cp -R ../new/. latest/
-              echo "$REV" >latest/rev
-            fi
-            git add -A
-            git diff --cached --quiet || git commit -q -m "Generations of $REV"
-            if git push -q origin generations; then
-              exit 0
-            fi
-            sleep $((attempt * 3))
-          done
-          exit 1
-
-  # Rebuilds the Modal images from the generations just published. Off unless the
-  # repository variable MODAL_IMAGES is "true"; needs the secrets MODAL_TOKEN_ID and
-  # MODAL_TOKEN_SECRET.
+  # Rebuilds the Modal image `home` from the commit just built. Off unless the repository
+  # variable MODAL_IMAGES is "true"; needs the secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET.
   modal:
-    name: Modal image (${{ matrix.tier }})
-    needs: publish
+    name: Modal image
+    needs: bootstrap
     if: github.ref == 'refs/heads/main' && vars.MODAL_IMAGES == 'true'
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        tier: [agent, full]
     env:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
     steps:
-      - name: Check out repository
+      - name: Checkout
         uses: actions/checkout@v7
         with:
           ref: ${{ env.REV }}
@@ -260,4 +103,4 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet 'modal>=1.6'
-          "$RUNNER_TEMP/venv/bin/python" sandboxes/modal/home.py build --tier '${{ matrix.tier }}' --rev "$REV"
+          "$RUNNER_TEMP/venv/bin/python" sandboxes/modal/home.py build --rev "$REV"
