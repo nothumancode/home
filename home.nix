@@ -2,10 +2,14 @@
   cachixConfig,
   inputs,
   lib,
+  pkgs,
   unfreePackages,
   ...
 }:
 
+let
+  inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux system;
+in
 {
   # switches off 'man home-configuration.nix'
   manual.manpages.enable = false;
@@ -25,6 +29,7 @@
     ./modules/dev-tools.nix
     ./modules/direnv.nix
     ./modules/doppler.nix
+    ./modules/first-use.nix
     ./modules/gh.nix
     ./modules/git.nix
     ./modules/jiradiff.nix
@@ -52,11 +57,22 @@
     };
   };
 
-  # Every target is a non-NixOS Linux (WSL Ubuntu, Debian sandboxes), all headless.
-  targets.genericLinux = {
+  # Every Linux target is a non-NixOS one (WSL Ubuntu, Debian sandboxes), all headless.
+  targets.genericLinux = lib.mkIf isLinux {
     enable = true;
     gpu.enable = false;
   };
+
+  # Home Manager's default is every glibc locale (220 MiB). C.UTF-8 is built into glibc.
+  i18n.glibcLocales = lib.mkIf isLinux (
+    pkgs.glibcLocales.override {
+      allLocales = false;
+      locales = [
+        "en_US.UTF-8/UTF-8"
+        "en_GB.UTF-8/UTF-8"
+      ];
+    }
+  );
 
   xdg = {
     enable = true;
@@ -82,8 +98,16 @@
   # immediately against the locked store input.
   nix.registry.nixpkgs.flake = inputs.nixpkgs;
 
+  # The peer daemon you reach every machine through. A systemd or launchd service; a
+  # sandbox has neither, so sandboxes/modal/home.py starts it there with `cns up`.
   services.cns = {
     enable = true;
+    # One of capnshell's own tests ("a named shell session says whether a command has its
+    # terminal") fails in the macOS build sandbox. Build it without its test phase there
+    # until that is fixed in capnshell.
+    package = lib.mkIf isDarwin (
+      inputs.capnshell.packages.${system}.default.overrideAttrs { doCheck = false; }
+    );
     environment = {
       NODE_USE_SYSTEM_CA = "1";
       UV_SYSTEM_CERTS = "true";

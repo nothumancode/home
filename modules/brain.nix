@@ -1,6 +1,9 @@
+{ pkgs, ... }:
+
 {
+  # github:thehumanworks/brain supports Linux only.
   programs.brain = {
-    enable = true;
+    enable = pkgs.stdenv.hostPlatform.isLinux;
     installHooks = true;
   };
 }

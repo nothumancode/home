@@ -170,57 +170,60 @@ in
   # Daily tools only. Project toolchains (Go, gcc/make/pkg-config, pnpm, bun,
   # TypeScript, pinned Pythons) come from each project's own environment; anything
   # else runs once with `, <command>` (nix-index-database comma).
-  home.packages = with pkgs; [
-    hmCheck
-    hmFmt
-    hmSwitch
+  home.packages =
+    with pkgs;
+    [
+      hmCheck
+      hmFmt
+      hmSwitch
 
-    # Runtimes for scripts and agents (npx-launched MCP servers, ad-hoc Python)
-    nodejs_24
-    python3
+      # Runtimes for scripts and agents (npx-launched MCP servers, ad-hoc Python)
+      nodejs_24
+      python3
 
-    # Code intelligence, structured data, and task runners
-    ast-grep
-    hunk
-    just
-    lefthook
-    poppler-utils # pdftoppm/pdftotext for agent document skills
-    sd
-    sqlite
-    watchexec
-    yq-go
+      # Code intelligence, structured data, and task runners
+      ast-grep
+      hunk
+      just
+      lefthook
+      poppler-utils # pdftoppm/pdftotext for agent document skills
+      sd
+      sqlite
+      watchexec
+      yq-go
 
-    # Secrets, security scanning, and Nix workflow tooling
-    age
-    cachix
-    gitleaks
-    nix-output-monitor
-    nix-tree
-    nvd
-    sops
+      # Secrets, security scanning, and Nix workflow tooling
+      age
+      cachix
+      gitleaks
+      nix-output-monitor
+      nix-tree
+      nvd
+      sops
 
-    # Modal CLI with its token from Doppler
-    modalWithToken
+      # Modal CLI with its token from Doppler
+      modalWithToken
 
-    # Terminal, network, archive, and diagnostic utilities
-    btop
-    curl
-    dnsutils
-    file
-    gnutar
-    lsof
-    openssh
-    rsync
-    tree
-    unzip
-    wget
-    xz
-    zip
-    zstd
-
-    # Linux-only (every target is Linux)
-    bubblewrap
-    iproute2
-    psmisc
-  ];
+      # Terminal, network, archive, and diagnostic utilities
+      btop
+      curl
+      dnsutils
+      file
+      gnutar
+      lsof
+      openssh
+      rsync
+      tree
+      unzip
+      wget
+      xz
+      zip
+      zstd
+    ]
+    # bubblewrap is the sandbox Claude Code and Codex run commands in.
+    ++ lib.optionals stdenv.hostPlatform.isLinux [
+      bubblewrap
+      iproute2
+      psmisc
+    ];
 }

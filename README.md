@@ -1,66 +1,122 @@
 # Home Manager
 
-One configuration, `homeConfigurations.rodat`, for every x86_64 Linux machine and
-sandbox. Day-to-day commands are in [AGENTS.md](AGENTS.md).
+One configuration for workstations, servers and agent sandboxes: the coding agents
+with their secrets, the development tools and the editor, the same everywhere.
+Day-to-day commands are in [AGENTS.md](AGENTS.md).
 
-## Sandboxes
+## Accounts
 
-A sandbox activates once, at creation (or in its image build). It needs only Nix:
+The flake builds the configuration for these accounts (`accounts` in `flake.nix`);
+CI builds each one and pushes it to the `thehuman` cache.
+
+| Account | Home | System | For |
+| --- | --- | --- | --- |
+| `rodat` | `/home/rodat` | x86_64-linux | WSL, native Linux |
+| `tomas` | `/Users/tomas` | aarch64-darwin | macOS |
+| `root` | `/root` | x86_64-linux | sandboxes: the Modal image |
+
+`nix build .#root` builds one (4.9 GiB unpacked). Project tools that are not
+needed on every machine are not in it: `twg` and `jiradiff` are downloaded from
+the cache the first time they run, 5 s for both (`firstUse.packages`,
+`modules/first-use.nix`).
+
+## A workstation
+
+On WSL, native Linux or macOS, install Nix with a daemon
+(`curl -fsSL https://install.determinate.systems/nix | sh -s -- install`), trust
+the cache once ([AGENTS.md](AGENTS.md)), then:
 
 ```sh
-nix run github:nothumancode/home
+nix run github:nothumancode/home        # switches $USER on this system
 ```
 
-That works as is for a user named `rodat` with home `/home/rodat`. Where the
-platform lets you pick the user, create that one (Vercel Sandbox:
-`sandbox.createUser('rodat')`, then run commands through the returned handle).
+With a checkout in `~/.config/home-manager`, `hm-switch` does the same from the
+working tree. `home-manager switch --flake .` and `nh home switch .` work bare
+too: they find `homeConfigurations.$USER` for the system they run on.
 
-Where it does not (Modal always runs as root and ignores `USER`), alias the home
-instead. Home Manager only checks `$USER` and that `$HOME` is the expected
-directory, so:
+Another account adds itself to `accounts` in `flake.nix`, or calls `mkHome` from
+its own flake:
+
+```nix
+inputs.home.url = "github:nothumancode/home";
+# ...
+homeConfigurations.me = inputs.home.lib.mkHome {
+  system = "x86_64-linux";
+  username = "me";
+  homeDirectory = "/home/me";
+  modules = [ ./my-extras.nix ];
+};
+```
+
+## Sandboxes on Modal
+
+`sandboxes/modal/home.py` keeps one image, `home`, with the `root` account
+activated, and starts sandboxes from it. It needs the `modal` package (1.6 or
+newer), a Modal login and, for `--mesh`, `cns` on this machine.
 
 ```sh
-mkdir -p /home && ln -s "$HOME" /home/rodat   # with sudo when not root
-USER=rodat HOME=/home/rodat nix run github:nothumancode/home
+home.py build                              # the image, from this checkout's HEAD
+home.py start dev --mesh home --doppler    # a sandbox named dev, in the cns mesh home
+cns shell dev                              # reach it like any other device
+cns run dev -- claude -p hi
+home.py save dev my-project                # its disk as a new image
+home.py start dev2 --image my-project --volume my-project --mesh home
+home.py stop dev                           # terminates it and takes it out of the mesh
 ```
 
-The files land in the real home, so later shells need no special environment.
-Use the same command to update a running sandbox.
+| | Measured 2026-11-28 |
+| --- | --- |
+| `build` | 183 s: 46 s to evaluate the flake, 23 s to download, the rest Pi's extensions and the image itself |
+| `start` | 0.7 s; 8.5 s with `--doppler` and `--mesh` (activation logs `gh` in, cns joins the mesh) |
+| A command over cns, from a laptop | 1.9 s |
+| First reply of Claude Code, Codex, Pi | 3 s, 5 s, 6 s |
+| `save`, and `start` from the saved image | 4 s, 0.6 s |
+| `verify --agents`: start, 14 tools, 3 agents, `gh` | 27 s |
+| `nix run github:nothumancode/home` in a running sandbox | 13 s |
 
-To log `gh` in during that activation, give it Doppler access
-([Secrets](#secrets)), for example a `DOPPLER_TOKEN` through the platform's
-secret mechanism. Leave it out of image
-builds: headless `gh` keeps its token in plain text in `~/.config/gh/hosts.yml`,
-so the image would carry it. Give the running sandbox `DOPPLER_TOKEN` and rerun
-the switch there, or give it `GH_TOKEN`, which `gh` and its git credential
-helper read directly.
+On `main` before this, the same configuration took 30 s to install in a Modal VM
+and could not be installed at all on Modal's default runtime.
 
-### Modal
+- **`--mesh MESH`** makes a cns token for the sandbox on this machine, which must
+  run the mesh, and starts the cns daemon in the sandbox with it. Members of the
+  mesh may use everything on the sandbox; the sandbox may use nothing on them.
+  `stop` removes it from the mesh. A sandbox that ran out of time stays listed:
+  `cns mesh remove MESH NAME --unpair`.
+- **`--doppler`** puts this machine's Doppler token in the sandbox's environment
+  for its lifetime, as `doppler login` would on a workstation. Activation then
+  logs `gh` in, and every agent launcher reads its own Doppler config
+  ([Secrets](#secrets)).
+- **`--volume NAME`** mounts a Modal Volume at `/root/work`, the working
+  directory. What should outlive a sandbox goes there or in an image made by
+  `save`, which first removes the stored logins (`~/.config/gh/hosts.yml`,
+  `~/.codex/auth.json`) and the cns identity. No image holds a secret.
+- A sandbox is a VM (`runtime="vm"`) with 4 CPUs and 8 GiB unless `--cpu` and
+  `--memory` say otherwise, and lives for `--hours` (8; Modal's limit is 24). Nix
+  builds in it, with its build sandbox on, and the agents' own sandboxes
+  (bubblewrap, `codex sandbox`) work.
 
-Modal runs as root, so the image uses the alias above. Pin the configuration to
-a commit: Modal reuses a cached layer until its definition changes.
+`sandboxes/verify.sh` is the check: every tool starts and, with `--agents`,
+Claude Code, Codex and Pi each answer a prompt and `gh` is logged in.
 
-```python
-image = (
-    modal.Image.debian_slim()
-    .apt_install("ca-certificates", "curl", "git", "gnupg")
-    # Modal's builder fails the installer's first Nix build unless its output goes to a file.
-    .run_commands(
-        "curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix"
-        " | sh -s -- install linux --extra-conf 'sandbox = false' --init none --no-confirm"
-        " >/tmp/nix-install.log 2>&1 || { cat /tmp/nix-install.log; exit 1; }"
-    )
-    .run_commands(
-        "mkdir -p /home && ln -s /root /home/rodat"
-        " && PATH=/nix/var/nix/profiles/default/bin:$PATH USER=rodat HOME=/home/rodat"
-        " nix run github:nothumancode/home/<commit>"
-    )
-    # The activated profile first, so commands in the sandbox find its tools.
-    .env({"PATH": "/home/rodat/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"})
-)
+### Why an image, and why `bootstrap.sh`
+
+Modal builds images on gVisor. There, reading a pseudo-terminal before its other
+end is open fails where Linux waits, and Nix does exactly that when it starts a
+builder ([gVisor #13738](https://github.com/google/gvisor/issues/13738); fixed
+upstream on 2026-11-24, not yet on Modal). So every derivation build fails with
+`unexpected EOF reading a line`, and so do the Nix installers, which build a
+profile. Evaluation and downloads from a cache are unaffected, and that is all
+[`bootstrap.sh`](bootstrap.sh) does: it unpacks the Nix binary release, evaluates
+`github:nothumancode/home/<commit>#root`, downloads that store path and runs its
+`activate`. It works in any x86_64 Linux container that runs as root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/nothumancode/home/main/bootstrap.sh | bash
 ```
 
-Then `modal shell <sandbox-id>` opens a shell in a sandbox created from it.
+The commit must be in the cache, which CI does for `main` and for pull requests.
+To have CI also rebuild the image after each merge, set the repository variable
+`MODAL_IMAGES` to `true` and the secrets `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
 
 ## Neovim
 
@@ -89,12 +145,14 @@ Font is needed.
 
 ## Updates and the cache
 
-CI builds every push to `main` and pushes the result to the `thehuman` Cachix
-cache; pull requests build without pushing. Every Monday the **Update
-flake.lock** workflow opens a pull request with new input revisions and starts a
-CI run on its branch, so the new generation is cached before you merge and run
-`hm-switch` (or `nix run github:nothumancode/home` on a machine without a
-checkout).
+CI builds every account on a native runner per system (x86_64-linux,
+aarch64-darwin) and pushes the results, and the packages downloaded on first
+use, to the `thehuman` Cachix cache. It then runs `bootstrap.sh` for that commit
+in a bare Debian container and `sandboxes/verify.sh` in it.
+
+Every Monday the **Update flake.lock** workflow opens a pull request with new
+input revisions and starts a CI run on its branch, so the new generations are
+cached before you merge and run `hm-switch` or `home.py build`.
 
 ## Secrets
 
@@ -113,6 +171,7 @@ config's secrets:
 | `pi` | `agents`/`pi` |
 | `codex` | `agents`/`codex` |
 | `twg` | `tools`/`atlassian` |
+| `jiradiff` | `vault`/`prd` |
 | `modal` | `tools`/`modal` |
 | `hm-switch --push` (`cachix push`) | `tools`/`nix` |
 
@@ -176,12 +235,9 @@ no Doppler afterwards. Both configs use `gh`'s own names, so
 | `tools`/`ghe` | `GIT_USER_NAME`, `GIT_USER_EMAIL` | the git identity for repositories on the enterprise host (`~/.config/git/enterprise-identity.gitconfig`) |
 
 If Doppler is not logged in or not reachable, the switch goes on with the logins
-it already has and prints how to fix it. A fresh machine or sandbox therefore
-needs only Doppler access for its first activation:
-
-```sh
-read -rs DOPPLER_TOKEN; export DOPPLER_TOKEN; nix run github:nothumancode/home
-```
+it already has and prints how to fix it. A fresh machine therefore needs only
+Doppler access for its first activation: `doppler login`, or a `DOPPLER_TOKEN` in
+the environment of the switch.
 
 Over SSH, send a service account token that can read `tools`/`gh` and
 `tools`/`ghe` (not your personal CLI token; a service token reaches only one config)
