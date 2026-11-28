@@ -146,7 +146,7 @@ as a gVisor one, and Nix can build in it, with the build sandbox on, which
 24). What should outlive it goes in a volume (`--volume NAME`, mounted at
 `/root/work`, the working directory) or in an image made by `save`.
 
-A running sandbox moves to a newer generation with `hm-bootstrap` (about 10 s);
+A running sandbox moves to another generation with `hm-bootstrap` (3 s measured);
 `start` says when main has one the image does not. To have CI rebuild the images
 after each merge, set the repository variable `MODAL_IMAGES` to `true` and the
 secrets `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
