@@ -35,7 +35,6 @@ def image(bootstrap_args: list[str]) -> modal.Image:
         modal.Image.debian_slim()
         .apt_install("ca-certificates", "curl", "xz-utils")
         .add_local_file(REPO / "bootstrap.sh", "/opt/home/bootstrap.sh", copy=True)
-        .add_local_file(REPO / "sandboxes/verify.sh", "/opt/home/verify.sh", copy=True)
         # --warm also downloads what the agents fetch on first start.
         .run_commands("bash /opt/home/bootstrap.sh --warm " + " ".join(bootstrap_args))
         .env({"PATH": PATH, "USER": "root", "IS_SANDBOX": "1"})
@@ -57,7 +56,8 @@ def build(args: argparse.Namespace) -> None:
 
 
 def run(args: argparse.Namespace) -> None:
-    command = args.command or ["bash", "/opt/home/verify.sh"] + (["--agents"] if args.agents else [])
+    # Without a command: this checkout's verify.sh, sent on standard input.
+    command = args.command or ["bash", "-s", "--"] + (["--agents"] if args.agents else [])
     secrets = []
     if args.agents:
         token = subprocess.run(
@@ -83,6 +83,10 @@ def run(args: argparse.Namespace) -> None:
     try:
         print(f"sandbox {sandbox.object_id} started in {time.time() - started:.1f} s")
         process = sandbox.exec(*command, secrets=secrets, timeout=1500)
+        if not args.command:
+            process.stdin.write((REPO / "sandboxes/verify.sh").read_text())
+        process.stdin.write_eof()
+        process.stdin.drain()
         for line in process.stdout:
             print(line, end="")
         code = process.wait()

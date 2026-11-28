@@ -6,3 +6,8 @@ result
 # brain handover notes: local state, not configuration.
 /.agents/
 /.claude/
+
+# Local state of sandboxes/cloudflare/home.py (Worker URL and its access token).
+/sandboxes/cloudflare/.admin-token
+/sandboxes/cloudflare/.url
+/sandboxes/cloudflare/.wrangler/

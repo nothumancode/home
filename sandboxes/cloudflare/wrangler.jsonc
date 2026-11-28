@@ -1,0 +1,11 @@
+{
+  // A Worker whose Durable Object runs one container per sandbox name. The image and
+  // the instance size are chosen in src/index.js when the container starts.
+  "name": "home-sandbox",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-28",
+  "observability": { "enabled": true },
+  "containers": [{ "class_name": "HomeSandbox", "scheduling_policy": "durable_object" }],
+  "durable_objects": { "bindings": [{ "class_name": "HomeSandbox", "name": "HOME_SANDBOX" }] },
+  "exports": { "HomeSandbox": { "type": "durable-object", "storage": "sqlite" } }
+}
