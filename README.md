@@ -138,10 +138,11 @@ home.py stop dev
 | `save` after a small change, and `start` from it | 3 s, 1.9 s |
 | `verify --agents`: start, 12 tools, 3 agents, `gh` | 26 s |
 
-A sandbox is a VM (`runtime="vm"`) unless `--gvisor` is given. It starts as fast
-as a gVisor one, and Nix can build in it, with the build sandbox on, which
+A sandbox is always a VM (`runtime="vm"`). It starts as fast as one on gVisor,
+Modal's default runtime, and Nix can build in it, with the build sandbox on, which
 [it cannot under gVisor](#why-not-nix-run); the agents' own sandboxes (bubblewrap,
-`codex sandbox`) work in both. Size is 4 CPUs and 8 GiB unless `--cpu` and
+`codex sandbox`) work in it. Only the image build runs on gVisor, as every Modal
+image build does, and it only downloads. Size is 4 CPUs and 8 GiB unless `--cpu` and
 `--memory` say otherwise, and a sandbox lives for `--hours` (8; Modal's limit is
 24). What should outlive it goes in a volume (`--volume NAME`, mounted at
 `/root/work`, the working directory) or in an image made by `save`.

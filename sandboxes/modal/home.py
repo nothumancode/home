@@ -3,13 +3,13 @@
 
     home.py build  [--tier agent|full] [--rev COMMIT | --path STORE_PATH]
     home.py start  [NAME] [--tier agent|full] [--image IMAGE] [--doppler | --secret SECRET]
-                   [--volume VOLUME] [--gvisor] [--cpu N] [--memory MIB] [--hours N]
+                   [--volume VOLUME] [--cpu N] [--memory MIB] [--hours N]
     home.py exec   NAME [--doppler] -- COMMAND...
     home.py shell  NAME
     home.py save   NAME IMAGE [--keep-logins]
     home.py stop   NAME
     home.py list
-    home.py verify [--tier agent|full] [--agents] [--gvisor]
+    home.py verify [--tier agent|full] [--agents]
 
 `build` runs bootstrap.sh in a Modal image build and publishes the result as the named
 image `home-agent` or `home-full`. The image build runs on gVisor, where Nix cannot build
@@ -17,7 +17,7 @@ anything; bootstrap.sh only downloads, so it works there. Without --rev or --pat
 the latest generation of main, and Modal reuses the image until main has a new one.
 
 `start` creates a sandbox from an image: ready in about a second, nothing to install. It
-runs as a VM (runtime="vm") unless --gvisor is given: a VM starts as fast, and Nix can
+always runs as a VM (runtime="vm"): a VM starts as fast as a gVisor sandbox, and Nix can
 build in it, which it cannot under gVisor. `shell` opens an interactive shell in it,
 `exec` runs one command, `save` snapshots its disk as a new named image to start from
 later, `stop` terminates it. `verify` runs sandboxes/verify.sh in a throwaway sandbox.
@@ -146,13 +146,13 @@ def create(args: argparse.Namespace, name: str | None, hours: float) -> modal.Sa
         secrets=secrets,
         volumes=volumes,
         # The image is built under gVisor, where bootstrap.sh turns the build sandbox off.
-        env={} if args.gvisor else {"NIX_CONFIG": "sandbox = true"},
+        env={"NIX_CONFIG": "sandbox = true"},
         workdir="/root/work" if volumes else "/root",
         timeout=int(hours * 3600),
         cpu=getattr(args, "cpu", 4),
-        # A VM's memory is its fixed size; under gVisor it is a request.
+        # A VM's memory is its fixed size, not a request.
         memory=getattr(args, "memory", 8192),
-        runtime="gvisor" if args.gvisor else "vm",
+        runtime="vm",
     )
 
 
@@ -231,20 +231,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="action", required=True)
 
-    def command(name: str, function, tier: bool = False, runtime: bool = False) -> argparse.ArgumentParser:
+    def command(name: str, function, tier: bool = False) -> argparse.ArgumentParser:
         sub = commands.add_parser(name)
         sub.set_defaults(function=function)
         if tier:
             sub.add_argument("--tier", choices=["agent", "full"], default="agent")
-        if runtime:
-            sub.add_argument("--gvisor", action="store_true", help="gVisor instead of a VM (Nix cannot build there)")
         return sub
 
     sub = command("build", build, tier=True)
     sub.add_argument("--rev", help="generation of this commit instead of the latest of main")
     sub.add_argument("--path", help="store path of the generation")
 
-    sub = command("start", start, tier=True, runtime=True)
+    sub = command("start", start, tier=True)
     sub.add_argument("name", nargs="?", default="home")
     sub.add_argument("--image", help="a named image instead of home-TIER, e.g. one made by save")
     sub.add_argument("--doppler", action="store_true", help="give the sandbox this machine's Doppler token")
@@ -269,7 +267,7 @@ def main() -> None:
     command("stop", stop).add_argument("name")
     command("list", list_)
 
-    sub = command("verify", verify, tier=True, runtime=True)
+    sub = command("verify", verify, tier=True)
     sub.add_argument("--agents", action="store_true", help="also ask each agent for a reply")
 
     args = parser.parse_args()
