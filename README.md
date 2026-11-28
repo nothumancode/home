@@ -13,6 +13,7 @@ A profile is one Home Manager generation: `<tier>-<account>` on one system.
 | `full-rodat` | `rodat` | `/home/rodat` | x86_64-linux, aarch64-linux | WSL, native Linux |
 | `agent-rodat` | `rodat` | `/home/rodat` | x86_64-linux, aarch64-linux | servers |
 | `agent-root` | `root` | `/root` | x86_64-linux, aarch64-linux | Modal, Cloudflare, Colab, containers |
+| `full-root` | `root` | `/root` | x86_64-linux, aarch64-linux | the workstation in a Modal sandbox |
 | `agent-vercel` | `ubuntu` | `/vercel` | x86_64-linux, aarch64-linux | Vercel Sandbox |
 | `lazy-root`, `lazy-vercel` | as above | as above | x86_64-linux, aarch64-linux | the same two, smallest start |
 | `full-tomas` | `tomas` | `/Users/tomas` | aarch64-darwin | macOS |
@@ -107,15 +108,58 @@ homeConfigurations.me = inputs.home.lib.mkHome {
 
 ## Sandboxes
 
-Each platform has a launcher in [`sandboxes/`](sandboxes) that bakes the agent
-profile into the platform's own image or snapshot, then starts sandboxes from it
-with nothing left to install. `sandboxes/verify.sh` is the check they all run:
+Modal is the main one: the profiles are published there as images, and a sandbox
+from one is ready in about a second. The other platforms have a launcher in
+[`sandboxes/`](sandboxes) too. `sandboxes/verify.sh` is the check they all run:
 every tool starts and, with `--agents`, Claude Code, Codex and Pi each answer a
 prompt and `gh` is logged in.
 
+### Modal
+
+`sandboxes/modal/home.py` (needs the `modal` package, 1.6 or newer, and a Modal
+login; `--help` has every option):
+
+```sh
+home.py build                       # image home-agent from the latest generation of main
+home.py build --tier full           # image home-full: the workstation
+home.py start dev --doppler         # a sandbox named dev, gh logged in
+home.py shell dev                   # interactive shell in it
+home.py exec dev -- claude -p hi    # one command in it
+home.py save dev my-project         # its disk as a new image; logins removed first
+home.py start dev2 --image my-project --volume my-project
+home.py stop dev
+```
+
+| | Measured 2026-11-28 |
+| --- | --- |
+| `build` | 102 s (agent), 149 s (full); runs when main has a new generation |
+| `start`, to the first command's output | 0.7 to 1.1 s; 5.7 s with `--doppler`, which activates once to log `gh` in |
+| First reply of Claude Code, Codex, Pi | 3 to 4 s, 6 to 8 s, 5 to 8 s |
+| `save` after a small change, and `start` from it | 3 s, 1.9 s |
+| `verify --agents`: start, 12 tools, 3 agents, `gh` | 26 s |
+
+A sandbox is a VM (`runtime="vm"`) unless `--gvisor` is given. It starts as fast
+as a gVisor one, and Nix can build in it, with the build sandbox on, which
+[it cannot under gVisor](#why-not-nix-run); the agents' own sandboxes (bubblewrap,
+`codex sandbox`) work in both. Size is 4 CPUs and 8 GiB unless `--cpu` and
+`--memory` say otherwise, and a sandbox lives for `--hours` (8; Modal's limit is
+24). What should outlive it goes in a volume (`--volume NAME`, mounted at
+`/root/work`, the working directory) or in an image made by `save`.
+
+A running sandbox moves to a newer generation with `hm-bootstrap` (about 10 s);
+`start` says when main has one the image does not. To have CI rebuild the images
+after each merge, set the repository variable `MODAL_IMAGES` to `true` and the
+secrets `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
+
+`start --doppler` puts this machine's Doppler token in the sandbox's environment
+for its lifetime, as `doppler login` would on a workstation; `--secret NAME` takes
+it from a Modal Secret instead (`modal secret create NAME DOPPLER_TOKEN=...`).
+Without either, `exec --doppler` gives it to one command.
+
+### Other platforms
+
 | Platform | Account | Bake | Start from it |
 | --- | --- | --- | --- |
-| Modal | `root` | `python sandboxes/modal/home.py build` (image build, 98 s) | `... home.py run [--agents]`: sandbox up in 0.7 s |
 | Vercel Sandbox | `ubuntu` (`/vercel`) | `sandboxes/vercel/home.sh build` (snapshot, 61 s) | `... home.sh run SNAPSHOT [--agents]` |
 | Cloudflare | `root` | `python sandboxes/cloudflare/home.py deploy`, then `build NAME` (snapshot, 144 s) | `... home.py run NAME --snapshot ID [--agents]` |
 | Google Colab | `root` | none | the bootstrap line in a cell |
@@ -126,7 +170,7 @@ comparison:
 | | Before | Now |
 | --- | --- | --- |
 | Modal, default runtime (gVisor) | fails: the installer and every Nix build die | 11 s from a bare container to an activated profile |
-| Modal, `runtime="vm"` | 30 s (install 4 s, `nix run` 26 s) | same bootstrap; not needed any more |
+| Modal, `runtime="vm"` | 30 s (install 4 s, `nix run` 26 s) | 1 s from the image, Nix builds included |
 | Vercel Sandbox, bare Ubuntu image | not possible as documented | 20 s |
 | Cloudflare container, managed Debian image | not covered | 58 s |
 | Downloaded and unpacked | 5.2 GiB | 2.6 GiB (agent), 5.0 GiB (full) |
@@ -158,7 +202,8 @@ import os; os.environ["PATH"] = "/root/.nix-profile/bin:" + os.environ["PATH"]
 An image or snapshot holds no secret: build it without `DOPPLER_TOKEN`. Give the
 token to the commands that need it, through the platform's per-command mechanism,
 as the launchers do (`modal.Secret.from_dict` on `exec`, standard input on
-Vercel, the `env` of one `exec` on Cloudflare). Each agent launcher then reads
+Vercel, the `env` of one `exec` on Cloudflare), or to one sandbox when it is
+created (`home.py start --doppler` on Modal). Each agent launcher then reads
 its own Doppler config ([Secrets](#secrets)).
 
 `gh` is logged in by activation. A sandbox from an image was activated without a
@@ -168,8 +213,9 @@ token, so run it once more with one; it takes two seconds:
 DOPPLER_TOKEN=... ~/.local/state/home-manager/gcroots/current-home/activate
 ```
 
-Headless `gh` keeps its token in plain text in `~/.config/gh/hosts.yml`: do that
-in the running sandbox, never before a snapshot.
+Headless `gh` keeps its token in plain text in `~/.config/gh/hosts.yml`, and
+Codex keeps its login in `~/.codex/auth.json`: log in in the running sandbox,
+never before a snapshot. `home.py save` on Modal removes both first.
 
 ### Why not `nix run`
 
@@ -181,7 +227,7 @@ on 2026-11-24, not yet on Modal). So every derivation build fails with
 `unexpected EOF reading a line`, and so do the Nix installers, which build a
 profile. Downloads from a cache are unaffected, which is all `bootstrap.sh` does.
 `nix run github:nothumancode/home` evaluates and builds a wrapper first; use it on
-workstations, or on Modal with `runtime="vm"`.
+workstations, or on Modal with `runtime="vm"`, which `home.py start` uses.
 
 ## Neovim
 

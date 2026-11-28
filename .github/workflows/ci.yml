@@ -234,3 +234,30 @@ jobs:
             sleep $((attempt * 3))
           done
           exit 1
+
+  # Rebuilds the Modal images from the generations just published. Off unless the
+  # repository variable MODAL_IMAGES is "true"; needs the secrets MODAL_TOKEN_ID and
+  # MODAL_TOKEN_SECRET.
+  modal:
+    name: Modal image (${{ matrix.tier }})
+    needs: publish
+    if: github.ref == 'refs/heads/main' && vars.MODAL_IMAGES == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [agent, full]
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REV }}
+
+      - name: Build and publish the image
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'modal>=1.6'
+          "$RUNNER_TEMP/venv/bin/python" sandboxes/modal/home.py build --tier '${{ matrix.tier }}' --rev "$REV"

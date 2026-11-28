@@ -179,6 +179,12 @@
               homeDirectory = "/root";
               tier = "lazy";
             };
+            # The workstation in a Modal sandbox (sandboxes/modal/home.py --tier full).
+            full-root = {
+              username = "root";
+              homeDirectory = "/root";
+              tier = "full";
+            };
             # Vercel Sandbox's default account on its Ubuntu images.
             agent-vercel = {
               username = "ubuntu";
