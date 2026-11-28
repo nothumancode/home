@@ -16,27 +16,220 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # The commit that is built. A pull request builds its own head, not the merge commit,
+  # so `bootstrap.sh --rev <head>` finds exactly that commit's generations.
+  REV: ${{ github.event.pull_request.head.sha || github.sha }}
+  # Pull requests from forks get no secrets: they build, but push and publish nothing.
+  PUBLISH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  # Builds every profile of one system on a native runner and pushes it to the cache.
+  build:
+    name: build (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+          - system: aarch64-darwin
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REV }}
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
         with:
           extra-conf: |
             access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://nixpkgs-python.cachix.org
-            extra-trusted-public-keys = nixpkgs-python.cachix.org-1:hxjI7pFxTyuTHn2NkvWCrAUcNZLNS3ZAvfYNuYifcEU=
 
       - name: Configure Cachix
-        uses: cachix/cachix-action@v16
+        uses: cachix/cachix-action@v17
         with:
           name: thehuman
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          skipPush: ${{ github.event_name == 'pull_request' }}
+          skipPush: ${{ env.PUBLISH != 'true' }}
 
+      # Builds the checks of this system: every profile, formatting, lints, the Neovim test.
       - name: Check flake
         run: nix flake check --print-build-logs
+
+      # One file per profile holding its store path. Evaluated, not read from a build
+      # result: Nix skips building a check that a cache already has.
+      - name: Record the generations
+        run: |
+          mkdir -p "generations/${{ matrix.system }}"
+          for profile in $(nix eval --json ".#packages.${{ matrix.system }}" --apply builtins.attrNames | jq -r '.[]'); do
+            nix eval --raw ".#packages.${{ matrix.system }}.$profile.outPath" >"generations/${{ matrix.system }}/$profile"
+            echo >>"generations/${{ matrix.system }}/$profile"
+            echo "$profile $(cat "generations/${{ matrix.system }}/$profile")"
+          done
+
+      - name: Upload the generations
+        uses: actions/upload-artifact@v7
+        with:
+          name: generations-${{ matrix.system }}
+          path: generations
+          retention-days: 7
+
+  # bootstrap.sh in bare containers, as the sandboxes run it: root, no Nix, no systemd.
+  # It downloads what `build` pushed, so it needs the cache to have it.
+  container:
+    name: bootstrap (${{ matrix.image }}, ${{ matrix.system }})
+    needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:trixie-slim
+            system: x86_64-linux
+            runner: ubuntu-24.04
+          # Google Colab's base.
+          - image: ubuntu:22.04
+            system: x86_64-linux
+            runner: ubuntu-24.04
+          - image: debian:trixie-slim
+            system: aarch64-linux
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REV }}
+
+      - name: Download the generations
+        uses: actions/download-artifact@v8
+        with:
+          name: generations-${{ matrix.system }}
+          path: generations
+
+      - name: Bootstrap and verify
+        run: |
+          path=$(cat "generations/${{ matrix.system }}/agent-root")
+          docker run --rm -v "$PWD:/src:ro" "${{ matrix.image }}" bash -c "
+            set -euo pipefail
+            bash /src/bootstrap.sh --path '$path' --warm
+            bash /src/sandboxes/verify.sh
+          "
+
+  # bootstrap.sh --build for an account without a profile (the runner's), on a machine
+  # with a Nix daemon: the path a new workstation account takes, and the only activation
+  # CI can run on macOS.
+  account:
+    name: build for another account (${{ matrix.system }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-darwin
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REV }}
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          extra-conf: |
+            access-tokens = github.com=${{ github.token }}
+
+      - name: Configure Cachix
+        uses: cachix/cachix-action@v17
+        with:
+          name: thehuman
+          skipPush: true
+
+      - name: Bootstrap and verify
+        run: |
+          bash bootstrap.sh --build --flake "path:$PWD"
+          bash sandboxes/verify.sh
+
+  # Publishes the store paths on the `generations` branch, where bootstrap.sh looks them
+  # up: by-rev/<commit>/<system>/<profile> for every build, latest/... for main.
+  publish:
+    needs: [build, container, account]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: generations
+    steps:
+      - name: Download the generations
+        uses: actions/download-artifact@v8
+        with:
+          pattern: generations-*
+          merge-multiple: true
+          path: new
+
+      - name: Install Nix
+        if: github.ref == 'refs/heads/main'
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Configure Cachix
+        if: github.ref == 'refs/heads/main'
+        uses: cachix/cachix-action@v17
+        with:
+          name: thehuman
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
+
+      # A pin keeps a path out of the cache's garbage collection. Each profile keeps the
+      # generations of the last three commits of main.
+      - name: Pin the generations of main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          for file in new/*/*; do
+            system=$(basename "$(dirname "$file")")
+            cachix pin thehuman "$(basename "$file")-$system" "$(cat "$file")" --keep-revisions 3
+          done
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q generations
+          cd generations
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+          # Another run may publish at the same time: start from the branch and retry.
+          for attempt in 1 2 3 4 5; do
+            if git fetch -q --depth 1 origin generations; then
+              git checkout -q -B generations FETCH_HEAD
+            else
+              git checkout -q --orphan generations
+              echo "Store paths of the Home Manager generations CI built. Written by .github/workflows/ci.yml; read by bootstrap.sh." >README.md
+            fi
+            mkdir -p "by-rev/$REV"
+            cp -R ../new/. "by-rev/$REV/"
+            if [[ $GITHUB_REF == refs/heads/main ]]; then
+              mkdir -p latest
+              cp -R ../new/. latest/
+              echo "$REV" >latest/rev
+            fi
+            git add -A
+            git diff --cached --quiet || git commit -q -m "Generations of $REV"
+            if git push -q origin generations; then
+              exit 0
+            fi
+            sleep $((attempt * 3))
+          done
+          exit 1

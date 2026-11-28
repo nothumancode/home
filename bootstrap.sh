@@ -38,6 +38,8 @@ Activates a prebuilt Home Manager generation for this account.
                    generation: for accounts without a profile. Needs a Nix that can build.
   --flake REF      flake to build from with --build (default: github:${repo}[/COMMIT])
   --no-activate    download (or build) only and print the store path
+  --warm           after activation, run hm-warm: download what the agents would fetch on
+                   their first start (for images and snapshots)
   -h, --help       this text
 
 Environment: DOPPLER_TOKEN, when set, lets activation log gh in from Doppler.
@@ -53,7 +55,7 @@ die() {
   exit 1
 }
 
-profile="" tier=agent rev="" path="" build=false flake="" activate=true
+profile="" tier=agent rev="" path="" build=false flake="" activate=true warm=false
 while (($#)); do
   case "$1" in
     --profile | --tier | --rev | --path | --flake)
@@ -69,6 +71,7 @@ while (($#)); do
       ;;
     --build) build=true ;;
     --no-activate) activate=false ;;
+    --warm) warm=true ;;
     -h | --help)
       usage
       exit 0
@@ -245,10 +248,16 @@ else
     *) die "not a Home Manager generation: $path" ;;
   esac
   say "downloading $profile for $system: $path"
-  nix-store --realise "$path" "${cache_options[@]}" >/dev/null ||
+  state=${XDG_STATE_HOME:-$HOME/.local/state}/home-manager
+  mkdir -p "$state"
+  # Rooted until activation registers the generation; replaced by the next run.
+  if ! nix-store --realise "$path" --add-root "$state/bootstrap-root" "${cache_options[@]}" \
+    >/dev/null 2>"$state/bootstrap.log"; then
+    tail -n 20 "$state/bootstrap.log" >&2
     die "could not download $path." \
       "If Nix ignored the cache as untrusted, add $cache_url to trusted-substituters and" \
       "$cache_key to trusted-public-keys in /etc/nix/nix.conf, then restart the Nix daemon."
+  fi
   took "downloaded"
 fi
 
@@ -266,6 +275,11 @@ if [[ ! -e $HOME/.nix-profile/manifest.json && ! -e $HOME/.nix-profile/manifest.
 fi
 HOME_MANAGER_BACKUP_EXT=${HOME_MANAGER_BACKUP_EXT:-backup} "$path/activate"
 took "activated"
+
+if [[ $warm == true ]]; then
+  "$HOME/.nix-profile/bin/hm-warm"
+  took "warmed"
+fi
 
 say "done in $(($(date +%s) - started)) s. For commands started without a login shell:"
 say "  export PATH=\"$HOME/.nix-profile/bin:\$PATH\""

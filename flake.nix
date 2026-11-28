@@ -365,7 +365,7 @@
                 HOME="$TMPDIR" treefmt --ci --tree-root .
                 statix check .
                 actionlint .github/workflows/*.yml
-                shellcheck bootstrap.sh
+                shellcheck bootstrap.sh sandboxes/*.sh sandboxes/*/*.sh
                 touch "$out"
               '';
           remote-switch = hmRemoteSwitchFor system;

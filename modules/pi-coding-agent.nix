@@ -181,42 +181,54 @@ in
     };
   };
 
-  home.file.".pi/agent/mcp.json".text = builtins.toJSON {
-    mcpServers = {
-      gateway = {
-        url = "https://gateway.docker.com/mcp/gateways/sk/usergw-a58008f92e8bde6efe78a45a556242d466bf8147/mcp";
-        type = "http";
-        description = "Gateway for multiple MCP server tools.";
-        oauth.scope = "openid offline_access";
-      };
-      wit = {
-        type = "stdio";
-        command = "wit";
-        args = [ "mcp" ];
-        description = "Run POSIX-like commands to explore remote github repos.";
-      };
-    }
-    # cns is a workstation service (home.nix).
-    // lib.optionalAttrs (tier == "full") {
-      cns = {
-        type = "stdio";
-        command = "cns";
-        args = [ "mcp" ];
-        description = "Run commands across the network of connected devices via CNS";
+  home = {
+    file.".pi/agent/mcp.json".text = builtins.toJSON {
+      mcpServers = {
+        gateway = {
+          url = "https://gateway.docker.com/mcp/gateways/sk/usergw-a58008f92e8bde6efe78a45a556242d466bf8147/mcp";
+          type = "http";
+          description = "Gateway for multiple MCP server tools.";
+          oauth.scope = "openid offline_access";
+        };
+        wit = {
+          type = "stdio";
+          command = "wit";
+          args = [ "mcp" ];
+          description = "Run POSIX-like commands to explore remote github repos.";
+        };
+      }
+      # cns is a workstation service (home.nix).
+      // lib.optionalAttrs (tier == "full") {
+        cns = {
+          type = "stdio";
+          command = "cns";
+          args = [ "mcp" ];
+          description = "Run commands across the network of connected devices via CNS";
+        };
       };
     };
-  };
 
-  # Keep open-tui.json writable for live TUI toggles while seeding defaults on new machines.
-  home.activation.piOpenTuiSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-    lib.hm.generators.mkImpureConfigMerger {
-      inherit pkgs;
-      format = "json";
-      empty = "{}";
-      mode = "600";
-      path = "${config.programs.pi-coding-agent.configDir}/open-tui.json";
-      staticSettings = openTuiDefaults;
-      jqOperation = "$static * $dynamic";
-    }
-  );
+    # Pi installs the packages above (360 MiB from npm) the first time it starts. `hm-warm`
+    # does it ahead of time, without a login: run it when preparing an image or snapshot
+    # (`bootstrap.sh --warm`). Claude Code and Codex fetch nothing sizeable on first start.
+    packages = [
+      (pkgs.writeShellScriptBin "hm-warm" ''
+        set -euo pipefail
+        ${lib.getExe piWithSystemPrompt} update --extensions </dev/null
+      '')
+    ];
+
+    # Keep open-tui.json writable for live TUI toggles while seeding defaults on new machines.
+    activation.piOpenTuiSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+      lib.hm.generators.mkImpureConfigMerger {
+        inherit pkgs;
+        format = "json";
+        empty = "{}";
+        mode = "600";
+        path = "${config.programs.pi-coding-agent.configDir}/open-tui.json";
+        staticSettings = openTuiDefaults;
+        jqOperation = "$static * $dynamic";
+      }
+    );
+  };
 }
