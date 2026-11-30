@@ -23,8 +23,6 @@
   ];
 
   home = {
-    username = "rodat";
-    homeDirectory = "/home/rodat";
     stateVersion = "26.05";
 
     sessionPath = [ "$HOME/.local/bin" ];

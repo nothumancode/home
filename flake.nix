@@ -44,72 +44,108 @@
     }:
     let
       inherit (nixpkgs) lib;
-      system = "x86_64-linux";
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      eachSystem = lib.genAttrs systems;
+
+      accounts = {
+        rodat = "/home/rodat";
+        cua = "/home/cua";
+      };
 
       # Unfree packages allowed by name; home.nix mirrors the list for impure nixpkgs use.
       unfreePackages = [ "claude-code" ];
 
-      pkgs = import nixpkgs {
-        inherit system;
-        config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreePackages;
-      };
+      pkgsFor = eachSystem (
+        system:
+        import nixpkgs {
+          inherit system;
+          config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreePackages;
+        }
+      );
 
-      hm = home-manager.lib.homeManagerConfiguration {
-        inherit pkgs;
-        modules = [ ./home.nix ];
-        extraSpecialArgs = { inherit inputs unfreePackages; };
-      };
+      homes = eachSystem (
+        system:
+        lib.mapAttrs (
+          username: homeDirectory:
+          home-manager.lib.homeManagerConfiguration {
+            pkgs = pkgsFor.${system};
+            modules = [
+              ./home.nix
+              { home = { inherit username homeDirectory; }; }
+            ];
+            extraSpecialArgs = { inherit inputs unfreePackages; };
+          }
+        ) accounts
+      );
     in
     {
       # The single formatter behind `nix fmt` and checks.style.
-      formatter.${system} = pkgs.nixfmt-tree.override {
-        runtimeInputs = with pkgs; [
-          deadnix
-          stylua
-        ];
-        settings = {
-          on-unmatched = "debug";
-          formatter = {
-            deadnix = {
-              command = "deadnix";
-              options = [ "--edit" ];
-              includes = [ "*.nix" ];
-            };
-            stylua = {
-              command = "stylua";
-              options = [ "--no-editorconfig" ];
-              includes = [ "*.lua" ];
+      formatter = eachSystem (
+        system:
+        let
+          pkgs = pkgsFor.${system};
+        in
+        pkgs.nixfmt-tree.override {
+          runtimeInputs = with pkgs; [
+            deadnix
+            stylua
+          ];
+          settings = {
+            on-unmatched = "debug";
+            formatter = {
+              deadnix = {
+                command = "deadnix";
+                options = [ "--edit" ];
+                includes = [ "*.nix" ];
+              };
+              stylua = {
+                command = "stylua";
+                options = [ "--no-editorconfig" ];
+                includes = [ "*.lua" ];
+              };
             };
           };
-        };
-      };
+        }
+      );
 
-      # `nix build .#rodat`: the activation package.
-      packages.${system}.rodat = hm.activationPackage;
+      # `nix build .#rodat` or `nix build .#cua`: the activation package for each account.
+      packages = eachSystem (system: lib.mapAttrs (_: hm: hm.activationPackage) homes.${system});
 
-      checks.${system} = self.packages.${system} // {
-        style =
-          pkgs.runCommand "style"
-            {
-              nativeBuildInputs = [
-                self.formatter.${system}
-                pkgs.actionlint
-                pkgs.statix
-              ];
-            }
-            ''
-              cp -r ${self} tree
-              chmod -R u+w tree
-              cd tree
-              HOME="$TMPDIR" treefmt --ci --tree-root .
-              statix check .
-              actionlint .github/workflows/*.yml
-              touch "$out"
-            '';
-      };
+      checks = eachSystem (
+        system:
+        let
+          pkgs = pkgsFor.${system};
+        in
+        self.packages.${system}
+        // {
+          style =
+            pkgs.runCommand "style"
+              {
+                nativeBuildInputs = [
+                  self.formatter.${system}
+                  pkgs.actionlint
+                  pkgs.statix
+                ];
+              }
+              ''
+                cp -r ${self} tree
+                chmod -R u+w tree
+                cd tree
+                HOME="$TMPDIR" treefmt --ci --tree-root .
+                statix check .
+                actionlint .github/workflows/*.yml
+                touch "$out"
+              '';
+        }
+      );
 
       # `home-manager switch --flake` and `nh home switch` find the configuration here
-      # by account name ($USER).
-      legacyPackages.${system}.homeConfigurations.rodat = hm;
+      # by system and account name ($USER).
+      legacyPackages = eachSystem (system: {
+        homeConfigurations = homes.${system};
+      });
     };
 }
