@@ -24,18 +24,9 @@ env:
   PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
-  # Builds every account of one system on a native runner and pushes it to the cache.
+  # Builds the generation and pushes it to the cache.
   build:
-    name: build (${{ matrix.system }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - system: x86_64-linux
-            runner: ubuntu-24.04
-          - system: aarch64-darwin
-            runner: macos-15
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -55,52 +46,7 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: ${{ env.PUSH != 'true' }}
 
-      # Builds the checks of this system: every account, the packages downloaded on
-      # first use, formatting, lints, the Neovim test. --keep-going: one failing check
-      # does not hide the result of the others.
+      # Builds the generation and checks formatting and lints. --keep-going: one failing
+      # check does not hide the result of the others.
       - name: Check flake
         run: nix flake check --print-build-logs --keep-going
-
-  # bootstrap.sh in a bare container, as the Modal image build runs it: root, no Nix, no
-  # systemd, evaluating the commit and downloading what `build` pushed.
-  bootstrap:
-    needs: build
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ env.REV }}
-
-      - name: Bootstrap and verify
-        run: |
-          docker run --rm -v "$PWD:/src:ro" debian:trixie-slim bash -c "
-            set -euo pipefail
-            apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl xz-utils >/dev/null
-            bash /src/bootstrap.sh 'github:$GITHUB_REPOSITORY/$REV#root'
-            bash /src/sandboxes/verify.sh
-          "
-
-  # Rebuilds the Modal image `home` from the commit just built. Off unless the repository
-  # variable MODAL_IMAGES is "true"; needs the secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET.
-  modal:
-    name: Modal image
-    needs: bootstrap
-    if: github.ref == 'refs/heads/main' && vars.MODAL_IMAGES == 'true'
-    runs-on: ubuntu-24.04
-    env:
-      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ env.REV }}
-
-      - name: Build and publish the image
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'modal>=1.6'
-          "$RUNNER_TEMP/venv/bin/python" sandboxes/modal/home.py build --rev "$REV"

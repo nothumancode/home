@@ -26,7 +26,7 @@ function M.check()
 	end
 
 	vim.health.start("Formatters and linters")
-	local dev_tools = require("dev_tools")
+	local dev_tools = require("home.dev_tools")
 	local conform = require("conform")
 	local seen = {}
 	for _, names in pairs(dev_tools.formatters) do

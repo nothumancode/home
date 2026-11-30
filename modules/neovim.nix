@@ -12,7 +12,7 @@
     withPython3 = false;
 
     # Language servers live only on Neovim's PATH; formatters, linters and the Python
-    # servers (ty, ruff) come from modules/dev-tools.nix, and fd/ripgrep/git are global.
+    # servers (ty, ruff) are global (packages.nix), as are fd, ripgrep and git.
     extraPackages = with pkgs; [
       bash-language-server
       gopls
@@ -86,5 +86,30 @@
       local packages = 'path:${inputs.nixpkgs}#legacyPackages.${pkgs.stdenv.hostPlatform.system}'
     ''
     + builtins.readFile ./neovim/nixpkgs_completion.lua;
+  };
+
+  # Shared editor defaults (~/.editorconfig), read by Neovim and the formatters.
+  editorconfig = {
+    enable = true;
+    settings = {
+      "*" = {
+        charset = "utf-8";
+        end_of_line = "lf";
+        insert_final_newline = true;
+        trim_trailing_whitespace = true;
+        indent_style = "space";
+        indent_size = 2;
+      };
+      "*.{py,pyi,rs}" = {
+        indent_size = 4;
+      };
+      "{Makefile,*.mk,*.go,go.mod,go.sum}" = {
+        indent_style = "tab";
+        indent_size = 4;
+      };
+      "*.md" = {
+        trim_trailing_whitespace = false;
+      };
+    };
   };
 }

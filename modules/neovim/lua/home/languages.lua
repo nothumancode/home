@@ -1,6 +1,6 @@
 -- Syntax, language servers, completion, diagnostics, linting and formatting.
 -- Servers are on Neovim's PATH (modules/neovim.nix); formatters and linters come from
--- the generated dev_tools module (modules/dev-tools.nix).
+-- home.dev_tools (dev_tools.lua) and are installed globally (modules/packages.nix).
 local M = {}
 
 -- Python: ty owns types and navigation, Ruff owns lint diagnostics and fixes.
@@ -270,7 +270,7 @@ function M.setup()
 	setup_diagnostics()
 	setup_treesitter()
 	setup_servers(setup_completion())
-	local dev_tools = require("dev_tools") -- generated from modules/dev-tools.nix
+	local dev_tools = require("home.dev_tools")
 	setup_lint(dev_tools)
 	setup_format(dev_tools)
 end

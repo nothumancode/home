@@ -1,13 +1,10 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 
 {
-  home.packages = [ pkgs.git-absorb ];
-
   programs = {
     git = {
       enable = true;
@@ -79,12 +76,6 @@
           autoupdate = true;
         };
       };
-
-      # Populated at activation time by modules/gh.nix so the
-      # enterprise host and work identity stay out of the Nix store.
-      includes = [
-        { path = "${config.xdg.configHome}/git/enterprise.gitconfig"; }
-      ];
     };
 
     # Syntax-highlighted TTY pager; non-TTY git diff stays clean unified output for AI agents.
@@ -113,6 +104,33 @@
             pager = "delta --paging=never";
           }
         ];
+      };
+    };
+
+    # Logins are per machine: `gh auth login`, and for the enterprise host
+    # `gh auth login --hostname <host>` plus `gh auth setup-git --hostname <host>`.
+    gh = {
+      enable = true;
+
+      gitCredentialHelper = {
+        enable = true;
+        hosts = [
+          "https://github.com"
+          "https://gist.github.com"
+        ];
+      };
+
+      settings = {
+        editor = "nvim";
+        git_protocol = "https";
+        prompt = "enabled";
+        aliases = {
+          co = "pr checkout";
+          pc = "pr create";
+          prc = "pr checks";
+          pv = "pr view";
+          rv = "repo view";
+        };
       };
     };
   };
