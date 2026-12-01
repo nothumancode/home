@@ -188,6 +188,33 @@ in
       models = {
         "$schema" = "https://pi.dev/schemas/models.schema.json";
         providers = {
+          chatgpt = {
+            baseUrl = "https://codex.tomasroda.com/v1";
+            api = "openai-responses";
+            apiKey = "\${CODEX_GATEWAY_TOKEN}";
+            authHeader = true;
+            models =
+              map
+                (id: {
+                  inherit id;
+                  reasoning = true;
+                  thinkingLevelMap = {
+                    off = if id == "gpt-6.1-terra" then "none" else null;
+                    minimal = null;
+                    xhigh = "xhigh";
+                    max = "max";
+                  };
+                })
+                [
+                  "gpt-6.2-astra"
+                  "gpt-6.2-sol"
+                  "gpt-6.1-terra"
+                ];
+            modelOverrides = {
+              "gpt-6.2-astra".contextWindow = 500000;
+              "gpt-6.2-sol".contextWindow = 500000;
+            };
+          };
           openai.modelOverrides = {
             "gpt-6.2-astra".contextWindow = 500000;
             "gpt-6.2-sol".contextWindow = 500000;
