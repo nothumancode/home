@@ -4,6 +4,19 @@
   inputs.nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.xz";
 
   inputs = {
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
+
+    bash-profile = {
+      url = "path:./modules/bash";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
+    };
+    cache-profile = {
+      url = "path:./modules/nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
+    };
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -63,8 +76,6 @@
       # Unfree packages allowed by name; home.nix mirrors the list for impure nixpkgs use.
       unfreePackages = [ "claude-code" ];
 
-      nixCaches = import ./modules/nix/caches.nix;
-
       pkgsFor = eachSystem (
         system:
         import nixpkgs {
@@ -89,6 +100,11 @@
       );
     in
     {
+      homeModules = {
+        bash = inputs.bash-profile.homeModules.default;
+        nix = inputs.cache-profile.homeModules.default;
+      };
+
       # The single formatter behind `nix fmt` and checks.style.
       formatter = eachSystem (
         system:
@@ -123,7 +139,8 @@
         system:
         lib.mapAttrs (_: hm: hm.activationPackage) homes.${system}
         // {
-          trust-caches = nixCaches.mkTrustCaches pkgsFor.${system};
+          bash = inputs.bash-profile.packages.${system}.default;
+          trust-caches = inputs.cache-profile.packages.${system}.default;
         }
       );
 
@@ -134,6 +151,12 @@
         in
         self.packages.${system}
         // {
+          modular-profiles = import ./tests/modular-profiles.nix {
+            inherit home-manager;
+            inherit (self) homeModules;
+            inherit pkgs;
+            packages = self.packages.${system};
+          };
           style =
             pkgs.runCommand "style"
               {

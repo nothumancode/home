@@ -44,6 +44,27 @@ On a new machine:
 
 Once activated, `home-manager switch -b backup` switches to the working tree.
 
+## Use a feature without the full workstation
+
+From this checkout, these commands use each feature’s own flake and lock file. Neither requires Home Manager:
+
+```sh
+nix run ./modules/bash                    # interactive; exit to return
+nix run ./modules/nix -- --dry-run        # preview only
+```
+
+The Bash launcher reads its packaged interactive rcfile instead of your `~/.bashrc`. It provides the same Bash history, aliases, shell options, completion, WSL PATH filter and ble.sh setup as the workstation. It does not install dotfiles or change your login shell. Direnv, tmux, fzf, zoxide and the other shared CLI tools are separate (`modules/cli.nix`); the full home still enables them. The cache command without `--dry-run` can modify the system daemon configuration and restart the daemon.
+
+In another Home Manager flake, add only the feature you need:
+
+```nix
+inputs.workstation-bash.url = "github:nothumancode/home?dir=modules/bash";
+# In homeManagerConfiguration.modules (alongside your account configuration):
+# inputs.workstation-bash.homeModules.default
+```
+
+Use `?dir=modules/nix` for the cache module. If you already depend on the whole workstation flake, use `homeModules.bash` or `homeModules.nix`; the corresponding packages are `.#bash` and `.#trust-caches`. The full profile follows the root input pins. For standalone upgrades run `nix flake update --flake ./modules/bash` or `nix flake update --flake ./modules/nix`; CI checks each lock independently.
+
 ## Neovim
 
 `modules/neovim.nix` pins every plugin, parser and language server through

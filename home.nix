@@ -19,9 +19,10 @@
     ./modules/git.nix
     ./modules/home-manager.nix
     ./modules/neovim.nix
-    ./modules/nix.nix
+    inputs.cache-profile.homeModules.default
     ./modules/packages.nix
-    ./modules/shell.nix
+    inputs.bash-profile.homeModules.default
+    ./modules/cli.nix
   ];
 
   home = {

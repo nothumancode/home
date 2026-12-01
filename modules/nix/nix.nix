@@ -1,7 +1,7 @@
 { lib, pkgs, ... }:
 
 let
-  nixCaches = import ./nix/caches.nix;
+  nixCaches = import ./caches.nix;
   trustCaches = nixCaches.mkTrustCaches pkgs;
 in
 {

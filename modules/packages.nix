@@ -1,5 +1,5 @@
 # Every plain package in the profile. Tools with settings are enabled through programs.* in
-# their own module (shell.nix, git.nix, neovim.nix, agents.nix) or in home.nix. Project toolchains (Go, gcc/make/pkg-config, pnpm, bun, TypeScript,
+# their own module (cli.nix, git.nix, neovim.nix, agents.nix) or in home.nix. Project toolchains (Go, gcc/make/pkg-config, pnpm, bun, TypeScript,
 # pinned Pythons) come from each project's own environment; anything else runs once with
 # `, <command>` (nix-index-database comma).
 { inputs, pkgs, ... }:
