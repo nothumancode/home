@@ -69,9 +69,6 @@ in
     taplo
     ty
     yamllint
-    # GHC 9.10 provides the time and Cabal-syntax versions required by
-    # hadolint's language-docker and spdx dependencies.
-    (haskell.lib.compose.justStaticExecutables haskell.packages.ghc910.hadolint)
 
     # Git
     git-absorb

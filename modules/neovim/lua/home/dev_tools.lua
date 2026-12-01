@@ -20,7 +20,6 @@ return {
 	},
 	linters = {
 		bash = { "shellcheck" },
-		dockerfile = { "hadolint" },
 		nix = { "statix", "deadnix" },
 		sh = { "shellcheck" },
 		yaml = { "yamllint" },

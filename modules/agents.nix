@@ -219,6 +219,7 @@ in
         advisorModel = "chatgpt/gpt-6.2-astra";
         packages = [
           "npm:pi-open-tui"
+          "npm:pi-acp-provider"
           "npm:@nothumanwork/pi-worktree"
           "npm:@nothumanwork/pi-fast"
           "npm:@nothumanwork/pi-remote"

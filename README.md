@@ -14,8 +14,12 @@ On a new machine:
 
 1. Install Nix with a daemon:
    `curl -fsSL https://install.determinate.systems/nix | sh -s -- install`.
-2. Optionally let the Nix daemon trust the binary caches ([AGENTS.md](AGENTS.md));
-   otherwise Nix builds wit, capnshell, brain and hadolint itself.
+2. Optionally let the Nix daemon trust the binary caches so the first switch
+   hits caches instead of building wit, capnshell and brain locally:
+
+   ```sh
+   nix run github:nothumancode/home#trust-caches
+   ```
 3. Clone this repository to `~/.config/home-manager` and activate it:
 
    ```sh

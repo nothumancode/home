@@ -57,10 +57,13 @@
       accounts = {
         rodat = "/home/rodat";
         cua = "/home/cua";
+        root = "/root";
       };
 
       # Unfree packages allowed by name; home.nix mirrors the list for impure nixpkgs use.
       unfreePackages = [ "claude-code" ];
+
+      nixCaches = import ./modules/nix/caches.nix;
 
       pkgsFor = eachSystem (
         system:
@@ -115,8 +118,14 @@
         }
       );
 
-      # `nix build .#rodat` or `nix build .#cua`: the activation package for each account.
-      packages = eachSystem (system: lib.mapAttrs (_: hm: hm.activationPackage) homes.${system});
+      # `nix build .#rodat`, `nix build .#cua`, or `nix run .#trust-caches`.
+      packages = eachSystem (
+        system:
+        lib.mapAttrs (_: hm: hm.activationPackage) homes.${system}
+        // {
+          trust-caches = nixCaches.mkTrustCaches pkgsFor.${system};
+        }
+      );
 
       checks = eachSystem (
         system:
