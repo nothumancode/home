@@ -59,11 +59,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796058236,
-        "narHash": "sha256-ZvvV4gNHRmlCx8My3S9Tqaug/3l1j5cSaHer3T1FTeg=",
+        "lastModified": 1796139586,
+        "narHash": "sha256-eWNhW49K2LmGQgqW+QxrX3mfmA/2lZnBuq0/UzFmSwo=",
         "owner": "thehumanworks",
         "repo": "capnshell",
-        "rev": "e83aa1a32d282cc1c94d4a466d45f456d9313ca2",
+        "rev": "9e1a21dc308ea602b6ff57f92cb99624b0d8bf12",
         "type": "github"
       },
       "original": {
@@ -73,6 +73,26 @@
       }
     },
     "flake-parts": {
+      "inputs": {
+        "nixpkgs-lib": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793576659,
+        "narHash": "sha256-V1h85lUaJBQoHFrB2vpXZOE0Ju1MYSnIpsehoVZYlDo=",
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "rev": "ea2630b7470978622c7689a1ff75d2b389175399",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "type": "github"
+      }
+    },
+    "flake-parts_2": {
       "inputs": {
         "nixpkgs-lib": [
           "llm-agents",
@@ -113,6 +133,21 @@
         "type": "github"
       }
     },
+    "import-tree": {
+      "locked": {
+        "lastModified": 1788467110,
+        "narHash": "sha256-ljEMTXP/rH0tOvDzc9gzwww6KcHRPRnEHzd9lK48V7s=",
+        "owner": "vic",
+        "repo": "import-tree",
+        "rev": "eb1b52eaecc57f7c136d07ae8a93e724dfecac46",
+        "type": "github"
+      },
+      "original": {
+        "owner": "vic",
+        "repo": "import-tree",
+        "type": "github"
+      }
+    },
     "kbtd": {
       "inputs": {
         "nixpkgs": [
@@ -136,7 +171,7 @@
     "llm-agents": {
       "inputs": {
         "bun2nix": "bun2nix",
-        "flake-parts": "flake-parts",
+        "flake-parts": "flake-parts_2",
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -193,7 +228,9 @@
       "inputs": {
         "brain": "brain",
         "capnshell": "capnshell",
+        "flake-parts": "flake-parts",
         "home-manager": "home-manager",
+        "import-tree": "import-tree",
         "kbtd": "kbtd",
         "llm-agents": "llm-agents",
         "nix-index-database": "nix-index-database",

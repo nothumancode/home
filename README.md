@@ -6,9 +6,7 @@ commands are in [AGENTS.md](AGENTS.md).
 
 ## A machine
 
-The flake builds one configuration: account `rodat`, home `/home/rodat`, on
-x86_64-linux (WSL, native Linux, VMs). CI builds it and pushes it to the
-`thehuman` cache.
+The workstation aspect builds profiles for `rodat`, `cua` and `root` on x86_64-linux and aarch64-linux. CI builds on x86_64-linux and pushes to the `thehuman` cache.
 
 On a new machine:
 
@@ -29,14 +27,13 @@ On a new machine:
 4. Log in once; nothing logs in automatically:
 
    ```sh
+   doppler login                         # full workstation agent launchers
    claude                                # /login
    gh auth login                         # github.com
    gh auth login --hostname <ghe-host>   # GitHub Enterprise, then:
    gh auth setup-git --hostname <ghe-host>
    codex login
    pi                                    # /login: OpenAI, and Vercel AI Gateway (API key)
-   pi mcp login exa
-   doppler login                         # optional: inject secrets by hand
    ```
 
    The work identity for enterprise repositories is an `includeIf` in your own
@@ -44,9 +41,49 @@ On a new machine:
 
 Once activated, `home-manager switch -b backup` switches to the working tree.
 
+## How the aspects fit together
+
+The root uses [Dendritic Nix](https://dendrix.denful.dev/Dendritic.html). It discovers `modules/**/aspect.nix` with import-tree. Each feature contributes its Home Manager module at `modules.homeManager.<name>` and its packages, checks or development shells under the matching system. The standalone manifest in the same directory imports **the same aspect**. Other files there are private implementation or assets, not extra top-level modules. The workstation aspect selects features and owns account-specific settings; the quality aspect supplies the formatter and integration checks. No NixOS target or `extraSpecialArgs` is required.
+
+## Use a feature without the full workstation
+
+From this checkout, these commands use each feature’s own flake and lock file. None requires Home Manager:
+
+```sh
+nix run ./modules/bash                    # interactive; exit to return
+nix run ./modules/nix -- --dry-run        # preview only
+nix run ./modules/claude -- --version
+nix run ./modules/pi -- --version
+nix run ./modules/codex -- --version
+```
+
+The Bash launcher reads its packaged interactive rcfile instead of your `~/.bashrc`. It provides the same Bash history, aliases, shell options, completion, WSL PATH filter and ble.sh setup as the workstation. It does not install dotfiles or change your login shell. Direnv, tmux, fzf, zoxide and the other shared CLI tools are separate (`modules/cli/`); the full home still enables them. The cache command without `--dry-run` can modify the system daemon configuration and restart the daemon.
+
+In another Home Manager flake, add only the feature you need:
+
+```nix
+inputs.workstation-bash.url = "github:nothumancode/home?dir=modules/bash";
+# In homeManagerConfiguration.modules (alongside your account configuration):
+# inputs.workstation-bash.homeModules.default
+```
+
+Use `?dir=modules/<feature>` for a standalone input. From the whole flake use e.g. `imports = [ inputs.workstation.modules.homeManager.git ];`. The previous `homeModules.git` spelling still works. Update a standalone lock with e.g. `nix flake update --flake ./modules/pi`; CI checks each lock independently.
+
+| Feature | Standalone example | What Home Manager adds |
+| --- | --- | --- |
+| `git` | `nix run ./modules/git -- config alias.dft` | Git settings, LFS, delta, difftastic, lazygit and gh. Personal author identity is only in the workstation. |
+| `neovim` | `nix run ./modules/neovim` | Editor aliases, XDG config and EditorConfig. Both modes include plugins and language tools; agent shortcuts require those CLIs on PATH. |
+| `cli` | `nix shell ./modules/cli -c tmux -V` | Persistent tool settings and shell integrations. |
+| `packages` | `nix shell ./modules/packages -c wit --version` | Installs the same tools in the user profile. |
+| `home-manager` | `nix run ./modules/home-manager -- --help` | Installs `rebuild`. Running it **without** `--help` switches the checkout at `~/.config/home-manager`. |
+
+All ten packages are also available at the root by feature name, except `.#trust-caches` for `nix` and `.#rebuild` for `home-manager`.
+
+Standalone agent packages run the upstream CLI without installing settings, injecting credentials or adding hooks. Each Home Manager adapter applies only that agent’s preset, with writable settings. Pi includes its model definitions and Open TUI defaults; its local MCP servers are opt-in (`workstation.pi.enableLocalMcp = true;` requires `wit` and `cns` on PATH). Only the full workstation enables those servers, adds Brain hooks and wraps the agent commands in Doppler.
+
 ## Neovim
 
-`modules/neovim.nix` pins every plugin, parser and language server through
+`modules/neovim/profile.nix` selects every plugin, parser and language server through
 `flake.lock`; nothing downloads at startup. Press **Space** and pause for the
 key guide. `:Theme light`, `:Theme dark` or Space u t choose the Geist palette
 and the choice survives restart; `:Theme auto` follows the terminal again.
@@ -80,9 +117,4 @@ cached before you merge and switch.
 
 ## Secrets
 
-This configuration holds no secrets and no secret lookups: no launchers, no
-activation steps, nothing exported to the shell. Each tool stores its own
-credentials on each machine (see [A machine](#a-machine)). `doppler` is
-installed for injecting secrets when you choose to, e.g.
-`doppler run -p <project> -c <config> -- <command>`. Pi's Exa MCP server
-signs in with OAuth, so it needs no key.
+The full home launches Claude, Pi and Codex with `doppler run` in project `default`, using `dev_claude`, `dev_pi` and `dev_codex` respectively. Sign in to Doppler per machine before running those launchers. Each agent, including hooks or subprocesses it starts, can inherit the secrets in its Doppler config. Keep each config least-privileged; use `nix run .#claude` for an unwrapped Claude CLI. No secrets are fetched during evaluation, build or activation. Standalone packages and individual home modules do not inject credentials; supply your own runtime login or provider credentials.

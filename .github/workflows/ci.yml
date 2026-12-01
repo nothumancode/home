@@ -50,5 +50,11 @@ jobs:
 
       # Builds the generation and checks formatting and lints. --keep-going: one failing
       # check does not hide the result of the others.
+      - name: Check standalone features with their own locks
+        run: |
+          for manifest in modules/*/flake.nix; do
+            nix flake check --no-update-lock-file -L "./${manifest%/flake.nix}"
+          done
+
       - name: Check flake
         run: nix flake check --print-build-logs --keep-going
