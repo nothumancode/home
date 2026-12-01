@@ -140,6 +140,7 @@
                 nativeBuildInputs = [
                   self.formatter.${system}
                   pkgs.actionlint
+                  pkgs.shellcheck
                   pkgs.statix
                 ];
               }
@@ -150,6 +151,21 @@
                 HOME="$TMPDIR" treefmt --ci --tree-root .
                 statix check .
                 actionlint .github/workflows/*.yml
+                shellcheck bootstrap.sh tests/bootstrap.sh
+                # bootstrap.sh trusts the caches before Nix can evaluate anything, so it
+                # carries its own copy of modules/nix/caches.nix.
+                for line in ${
+                  lib.escapeShellArgs [
+                    ''substituters="${lib.concatStringsSep " " nixCaches.defaultUrls}"''
+                    ''trusted_substituters="${lib.concatStringsSep " " nixCaches.trustedUrls}"''
+                    ''trusted_public_keys="${lib.concatStringsSep " " nixCaches.publicKeys}"''
+                  ]
+                }; do
+                  if ! grep -qxF -- "$line" bootstrap.sh; then
+                    echo "bootstrap.sh differs from modules/nix/caches.nix; it should have the line: $line" >&2
+                    exit 1
+                  fi
+                done
                 touch "$out"
               '';
         }
