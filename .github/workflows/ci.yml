@@ -24,9 +24,21 @@ env:
   PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
-  # Builds the generation and pushes it to the cache.
+  # Builds the generations of every account for one system and pushes them to the cache.
   build:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # x86_64-linux and aarch64-linux
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    env:
+      # The cache with the agents' builds: without it the runner compiles Codex itself. In
+      # NIX_CONFIG, which Nix reads last: `cachix use` writes `substituters` to the runner's
+      # nix.conf, and that replaces a list from /etc/nix.
+      NIX_CONFIG: |
+        extra-substituters = https://cache.numtide.com
+        extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -38,8 +50,6 @@ jobs:
         with:
           extra-conf: |
             access-tokens = github.com=${{ github.token }}
-            extra-substituters = https://cache.numtide.com
-            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
 
       - name: Configure Cachix
         uses: cachix/cachix-action@v17
@@ -48,7 +58,127 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: ${{ env.PUSH != 'true' }}
 
-      # Builds the generation and checks formatting and lints. --keep-going: one failing
+      # Builds the generations and checks formatting and lints. --keep-going: one failing
       # check does not hide the result of the others.
       - name: Check flake
         run: nix flake check --print-build-logs --keep-going
+
+  # Lists on the `generations` branch where the cache has each account's generation of this
+  # commit: revs/COMMIT/SYSTEM, and refs/BRANCH/SYSTEM while the commit is the head of its
+  # branch. bootstrap.sh reads them, so a new host downloads its generation without
+  # evaluating the flake.
+  publish:
+    needs: build
+    # Also after one system failed to build: the other one is still published.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      runners: ${{ steps.publish.outputs.runners }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REV }}
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          extra-conf: |
+            access-tokens = github.com=${{ github.token }}
+
+      - name: Publish the generations
+        id: publish
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          work=$(mktemp -d)
+          systems=() runners=() missing=0
+          for system in x86_64-linux aarch64-linux; do
+            # One line per account: its name, its home and its generation.
+            # shellcheck disable=SC2016
+            nix eval --raw ".#legacyPackages.$system.homeConfigurations" --apply '
+              homes: builtins.concatStringsSep "" (
+                builtins.attrValues (
+                  builtins.mapAttrs (
+                    account: home: "${account} ${home.config.home.homeDirectory} ${home.activationPackage}\n"
+                  ) homes
+                )
+              )' >"$work/$system"
+            cached=1
+            while read -r account _ path; do
+              hash=${path#/nix/store/}
+              if ! curl -fsS -o /dev/null "https://thehuman.cachix.org/${hash%%-*}.narinfo"; then
+                echo "::error::the cache does not have the $system generation of $account: $path"
+                cached=0 missing=1
+              fi
+            done <"$work/$system"
+            if [ "$cached" -eq 1 ]; then
+              systems+=("$system")
+              case $system in
+                x86_64-linux) runners+=('"ubuntu-24.04"') ;;
+                aarch64-linux) runners+=('"ubuntu-24.04-arm"') ;;
+              esac
+            fi
+          done
+          echo "runners=[$(IFS=,; echo "${runners[*]}")]" >>"$GITHUB_OUTPUT"
+
+          publish() {
+            rm -rf "$work/branch"
+            git worktree prune
+            if git fetch --quiet --depth 1 origin generations; then
+              git worktree add --quiet --detach "$work/branch" FETCH_HEAD || return 1
+            else
+              git worktree add --quiet --detach "$work/branch" || return 1
+              git -C "$work/branch" checkout --quiet --orphan generations || return 1
+              git -C "$work/branch" rm -rf --quiet . || return 1
+              echo "Written by CI: where the binary cache has each account's generation of a commit. bootstrap.sh on main reads it." >"$work/branch/README.md"
+            fi
+            for system in "${systems[@]}"; do
+              mkdir -p "$work/branch/revs/$REV" "$work/branch/refs/$BRANCH"
+              cp "$work/$system" "$work/branch/revs/$REV/$system" || return 1
+              # An older run that finishes late must not move the branch back.
+              if [ "$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)" = "$REV" ]; then
+                { echo "rev $REV" && cat "$work/$system"; } >"$work/branch/refs/$BRANCH/$system" || return 1
+              fi
+            done
+            git -C "$work/branch" add --all || return 1
+            if git -C "$work/branch" diff --cached --quiet; then
+              return 0
+            fi
+            git -C "$work/branch" -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet --message "$BRANCH: ${REV:0:7}" || return 1
+            git -C "$work/branch" push --quiet origin HEAD:refs/heads/generations
+          }
+          if [ "${#systems[@]}" -gt 0 ]; then
+            # Another run may push at the same moment: start again from its commit.
+            for attempt in 1 2 3 4 5; do
+              if publish; then
+                break
+              fi
+              [ "$attempt" -lt 5 ] || exit 1
+              sleep $((attempt * 5))
+            done
+          fi
+          exit "$missing"
+
+  # Sets up fresh hosts from this commit with bootstrap.sh, one per account, and fails when
+  # a host builds anything itself.
+  bootstrap:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.outputs.runners != '' && needs.publish.outputs.runners != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.publish.outputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REV }}
+
+      - name: Bootstrap fresh hosts
+        run: tests/bootstrap.sh --ref "$REV"
