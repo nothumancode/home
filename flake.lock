@@ -1,24 +1,5 @@
 {
   "nodes": {
-    "bash-profile": {
-      "inputs": {
-        "flake-parts": [
-          "flake-parts"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "path": "./modules/bash",
-        "type": "path"
-      },
-      "original": {
-        "path": "./modules/bash",
-        "type": "path"
-      },
-      "parent": []
-    },
     "brain": {
       "inputs": {
         "home-manager": [
@@ -70,25 +51,6 @@
         "repo": "bun2nix",
         "type": "github"
       }
-    },
-    "cache-profile": {
-      "inputs": {
-        "flake-parts": [
-          "flake-parts"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "path": "./modules/nix",
-        "type": "path"
-      },
-      "original": {
-        "path": "./modules/nix",
-        "type": "path"
-      },
-      "parent": []
     },
     "capnshell": {
       "inputs": {
@@ -171,6 +133,21 @@
         "type": "github"
       }
     },
+    "import-tree": {
+      "locked": {
+        "lastModified": 1788467110,
+        "narHash": "sha256-ljEMTXP/rH0tOvDzc9gzwww6KcHRPRnEHzd9lK48V7s=",
+        "owner": "vic",
+        "repo": "import-tree",
+        "rev": "eb1b52eaecc57f7c136d07ae8a93e724dfecac46",
+        "type": "github"
+      },
+      "original": {
+        "owner": "vic",
+        "repo": "import-tree",
+        "type": "github"
+      }
+    },
     "kbtd": {
       "inputs": {
         "nixpkgs": [
@@ -249,12 +226,11 @@
     },
     "root": {
       "inputs": {
-        "bash-profile": "bash-profile",
         "brain": "brain",
-        "cache-profile": "cache-profile",
         "capnshell": "capnshell",
         "flake-parts": "flake-parts",
         "home-manager": "home-manager",
+        "import-tree": "import-tree",
         "kbtd": "kbtd",
         "llm-agents": "llm-agents",
         "nix-index-database": "nix-index-database",

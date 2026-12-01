@@ -1,5 +1,4 @@
--- Formatters (conform) and linters (nvim-lint) by filetype. The tools are global
--- (modules/packages.nix); :checkhealth home reports any that are missing.
+-- Formatters (conform) and linters (nvim-lint) by filetype. The editor profile supplies them; :checkhealth home reports any that are missing.
 return {
 	formatters = {
 		bash = { "shfmt" },

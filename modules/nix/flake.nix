@@ -11,22 +11,20 @@
 
   outputs =
     inputs@{ flake-parts, ... }:
-    flake-parts.lib.mkFlake { inherit inputs; } {
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
-      flake.homeModules.default = ./nix.nix;
-      perSystem = { config, pkgs, ... }: {
-        packages.default = (import ./caches.nix).mkTrustCaches pkgs;
-        checks.standalone = pkgs.runCommand "test-trust-caches" { } ''
-          echo 'max-jobs = 2' > fixture.conf
-          cp fixture.conf original.conf
-          ${pkgs.lib.getExe config.packages.default} --dry-run --file "$PWD/fixture.conf" > plan
-          grep -F '+extra-trusted-public-keys = ' plan
-          cmp original.conf fixture.conf
-          touch "$out"
-        '';
-      };
-    };
+    flake-parts.lib.mkFlake { inherit inputs; } (
+      { config, ... }: {
+        imports = [
+          flake-parts.flakeModules.modules
+          ./aspect.nix
+        ];
+        systems = [
+          "x86_64-linux"
+          "aarch64-linux"
+        ];
+        flake.homeModules.default = config.flake.modules.homeManager.nix;
+        perSystem = { config, ... }: {
+          packages.default = config.packages.trust-caches;
+        };
+      }
+    );
 }

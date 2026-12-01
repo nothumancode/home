@@ -52,8 +52,9 @@ jobs:
       # check does not hide the result of the others.
       - name: Check standalone features with their own locks
         run: |
-          nix flake check --no-update-lock-file -L ./modules/bash
-          nix flake check --no-update-lock-file -L ./modules/nix
+          for manifest in modules/*/flake.nix; do
+            nix flake check --no-update-lock-file -L "./${manifest%/flake.nix}"
+          done
 
       - name: Check flake
         run: nix flake check --print-build-logs --keep-going

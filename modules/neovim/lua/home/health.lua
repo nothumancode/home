@@ -19,7 +19,7 @@ function M.check()
 	for _, name in ipairs(require("home.languages").servers) do
 		local cmd = vim.lsp.config[name] and vim.lsp.config[name].cmd
 		if type(cmd) == "table" then
-			report(cmd[1], { "Add its package to programs.neovim.extraPackages in modules/neovim.nix." })
+			report(cmd[1], { "Add its package to extraPackages in modules/neovim/profile.nix." })
 		else
 			vim.health.info(name .. " starts through a function; see :checkhealth vim.lsp")
 		end

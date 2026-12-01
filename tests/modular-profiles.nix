@@ -23,7 +23,29 @@ let
     };
   bashHome = homeWith homeModules.bash;
   cacheHome = homeWith homeModules.nix;
+  featureHomes = pkgs.lib.genAttrs [ "cli" "git" "home-manager" "neovim" "packages" ] (
+    name: homeWith homeModules.${name}
+  );
+  agents = {
+    claude = "claude-code";
+    codex = "codex";
+    pi = "pi-coding-agent";
+  };
+  agentHomes = pkgs.lib.mapAttrs (
+    name: program:
+    let
+      home = homeWith homeModules.${name};
+      inherit (home.config) programs;
+    in
+    assert builtins.filter (p: programs.${p}.enable) (builtins.attrValues agents) == [ program ];
+    assert !(programs ? brain);
+    assert programs.${program}.mutableSettings;
+    assert programs.${program}.package.outPath == packages.${name}.outPath;
+    home.activationPackage
+  ) agents;
 in
+assert !(featureHomes.git.config.programs.git.settings.user ? email);
+assert !featureHomes.cli.config.programs.bash.enable;
 assert bashHome.config.programs.bash.enable;
 assert !bashHome.config.programs.tmux.enable;
 assert !(bashHome.config.home.activation ? checkNixCaches);
@@ -49,5 +71,19 @@ pkgs.runCommand "modular-profiles" { } ''
   ${pkgs.lib.getExe packages.trust-caches} --dry-run --file "$PWD/fixture.conf" > plan
   grep -F -- "$(cat "$cacheHome/home-files/.config/nix/nix.conf")" plan
   cmp original.conf fixture.conf
+  # These adapters build in fresh homes without the workstation's inputs or siblings.
+  test -x ${featureHomes.cli.activationPackage}/home-path/bin/tmux
+  test -x ${featureHomes.git.activationPackage}/home-path/bin/git
+  test -x ${featureHomes.home-manager.activationPackage}/home-path/bin/rebuild
+  test -e ${featureHomes.neovim.activationPackage}/home-files/.config/nvim/lua/home/editor.lua
+  test -x ${featureHomes.packages.activationPackage}/home-path/bin/wit
+  # Build all three one-agent homes. The Pi-only home needs no wit/cns installation.
+  ${pkgs.lib.concatStringsSep "\n" (
+    pkgs.lib.mapAttrsToList (name: home: ''
+      test -x ${home}/home-path/bin/${name}
+    '') agentHomes
+  )}
+  ${pkgs.lib.getExe pkgs.jq} -e '.mcpServers | keys == ["radius"]' \
+    ${agentHomes.pi}/home-files/.pi/agent/mcp.json
   touch "$out"
 ''
