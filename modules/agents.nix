@@ -1,14 +1,45 @@
 # The coding agents: Claude Code, Codex, Pi, and brain's session hooks for all three.
+# The agents come from llm-agents (numtide), which tracks each upstream release daily.
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
 }:
 
 let
+  llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+
+  # The wrappers carry the agent's version: the Home Manager modules gate settings on it.
+  piWrapped = pkgs.writeShellApplication {
+    name = "pi";
+    passthru = { inherit (llmAgents.pi) version; };
+    runtimeInputs = [ pkgs.doppler ];
+    text = ''
+      ${lib.getExe pkgs.doppler} run \
+        --project default \
+        --config dev_pi \
+        -- \
+        ${lib.getExe llmAgents.pi} "$@"
+    '';
+  };
+
+  codexWrapped = pkgs.writeShellApplication {
+    name = "codex";
+    passthru = { inherit (llmAgents.codex) version; };
+    runtimeInputs = [ ];
+    text = ''
+      ${lib.getExe pkgs.doppler} run \
+        --project default \
+        --config dev_codex \
+        -- \
+        ${lib.getExe llmAgents.codex} "$@"
+    '';
+  };
+
   jsonFormat = pkgs.formats.json { };
-  defaultProvider = "openai";
+  defaultProvider = "chatgpt";
   defaultModel = "gpt-6.2-astra";
   defaultThinkingLevel = "xhigh";
 
@@ -59,6 +90,7 @@ in
   programs = {
     claude-code = {
       enable = true;
+      package = llmAgents.claude-code;
       enableMcpIntegration = true;
       mutableSettings = true;
       settings = {
@@ -125,11 +157,24 @@ in
     codex = {
       enable = true;
       # Codex writes trust and its own settings to config.toml; keep it writable.
+      package = codexWrapped;
       mutableSettings = true;
       settings = {
         model = "gpt-6.2-astra";
         model_reasoning_effort = "xhigh";
+        model_provider = "chatgpt";
         service_tier = "default";
+        model_providers.chatgpt = {
+          env_key = "CHATGPT_GATEWAY_TOKEN";
+          model_catalog_url = "https://codex.tomasroda.com/v1/models";
+          base_url = "https://codex.tomasroda.com/v1";
+          requires_openai_auth = false;
+          supports_websockets = true;
+          wire_api = "responses";
+        };
+        shell_environment_policy = {
+          exclude = [ "CODEX_GATEWAY_TOKEN" ];
+        };
         # The login lives in ~/.codex/auth.json (`codex login`), not a system keyring.
         cli_auth_credentials_store = "file";
       };
@@ -138,23 +183,24 @@ in
     pi-coding-agent = {
       enable = true;
       mutableSettings = true;
+      package = piWrapped;
 
       extraPackages = [ pkgs.bun ];
 
       settings = {
         inherit defaultModel defaultProvider defaultThinkingLevel;
         enabledModels = [
-          "openai/gpt-6.2-sol"
-          "openai/gpt-6.2-astra"
-          "openai/gpt-6.1-terra"
-          "recursive/flint"
-          "glm-5.3-flash"
-          "gemini-4-neon"
+          "chatgpt/gpt-6.2-sol"
+          "chatgpt/gpt-6.2-astra"
+          "chatgpt/gpt-6.1-terra"
+          "radius/recursive/flint"
+          "radius/glm-5.3-flash"
+          "radius/gemini-4-neon"
         ];
         modelThinkingLevels = {
-          "openai/gpt-6.2-astra" = "xhigh";
-          "openai/gpt-6.2-sol" = "xhigh";
-          "gemini-4-neon" = "high";
+          "chatgpt/gpt-6.2-astra" = "xhigh";
+          "chatgpt/gpt-6.2-sol" = "xhigh";
+          "radius/gemini-4-neon" = "high";
         };
         enableInstallTelemetry = false;
         quietStartup = true;
@@ -167,14 +213,19 @@ in
           mode = "only";
         };
         terminal.showTerminalProgress = true;
-        advisorModel = "openai/gpt-6.2-astra";
+        advisorModel = "chatgpt/gpt-6.2-astra";
         packages = [
           "npm:pi-open-tui"
           "npm:@nothumanwork/pi-worktree"
           "npm:@nothumanwork/pi-fast"
           "npm:@nothumanwork/pi-remote"
+          "npm:@nothumanwork/pi-background-compaction"
           "npm:@nothumanwork/pi-idle-compaction"
         ];
+        backgroundCompaction = {
+          enabled = true;
+          model = "radius/recursive/flint";
+        };
         idleCompaction = {
           enabled = true;
           tokenThreshold = 100000;
@@ -188,6 +239,36 @@ in
       models = {
         "$schema" = "https://pi.dev/schemas/models.schema.json";
         providers = {
+          chatgpt = {
+            baseUrl = "https://codex.tomasroda.com/v1";
+            api = "openai-responses";
+            apiKey = "\${CODEX_GATEWAY_TOKEN}";
+            authHeader = true;
+            modelOverrides = {
+              "gpt-6.2-astra".contextWindow = 500000;
+              "gpt-6.2-sol".contextWindow = 500000;
+              "gpt-6.1-terra".contextWindow = 1000000;
+              "gpt-daybreak-blue-latest".contextWindow = 500000;
+            };
+            models =
+              map
+                (id: {
+                  inherit id;
+                  reasoning = true;
+                  thinkingLevelMap = {
+                    off = if id == "gpt-6.1-terra" then "none" else null;
+                    minimal = null;
+                    xhigh = "xhigh";
+                    max = "max";
+                  };
+                })
+                [
+                  "gpt-daybreak-blue-latest"
+                  "gpt-6.1-terra"
+                  "gpt-6.2-sol"
+                  "gpt-6.2-astra"
+                ];
+          };
           openai.modelOverrides = {
             "gpt-6.2-astra".contextWindow = 500000;
             "gpt-6.2-sol".contextWindow = 500000;

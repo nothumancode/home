@@ -14,6 +14,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Claude Code, Codex and Pi, updated daily upstream (modules/agents.nix).
+    llm-agents.url = "github:numtide/llm-agents.nix";
+    llm-agents.inputs.nixpkgs.follows = "nixpkgs";
+
     # Our own flakes build against this nixpkgs, so the profile carries one runtime
     # stack instead of one per input. CI builds them and pushes to the thehuman cache.
     wit = {

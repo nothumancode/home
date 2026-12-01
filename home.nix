@@ -17,6 +17,7 @@
     inputs.nix-index-database.homeModules.nix-index
     ./modules/agents.nix
     ./modules/git.nix
+    ./modules/home-manager.nix
     ./modules/neovim.nix
     ./modules/packages.nix
     ./modules/shell.nix
@@ -61,7 +62,7 @@
     # Mirror the flake unfree allowlist for ad-hoc nix-shell/impure commands.
     # Used where the Nix daemon trusts these caches (AGENTS.md); elsewhere Nix warns and builds.
     configFile."nix/nix.conf".text = ''
-      extra-substituters = https://thehuman.cachix.org https://nixpkgs-python.cachix.org
+      extra-substituters = https://thehuman.cachix.org https://nixpkgs-python.cachix.org https://cache.numtide.com
     '';
     configFile."nixpkgs/config.nix".text = ''
       {
