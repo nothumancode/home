@@ -11,30 +11,50 @@
 let
   llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
 
-  # The wrappers carry the agent's version: the Home Manager modules gate settings on it.
-  piWrapped = pkgs.writeShellApplication {
-    name = "pi";
-    passthru = { inherit (llmAgents.pi) version; };
-    runtimeInputs = [ pkgs.doppler ];
-    text = ''
-      ${lib.getExe pkgs.doppler} run \
-        --project default \
-        --config dev_pi \
-        -- \
-        ${lib.getExe llmAgents.pi} "$@"
-    '';
+  # pi and codex get their keys from Doppler: each starts through `doppler run`, which
+  # needs `doppler login` once per machine. Without it the wrapper says so.
+  dopplerProject = "default";
+  dopplerConfigs = {
+    pi = "dev_pi";
+    codex = "dev_codex";
   };
 
-  codexWrapped = pkgs.writeShellApplication {
-    name = "codex";
-    passthru = { inherit (llmAgents.codex) version; };
-    runtimeInputs = [ ];
+  # The wrappers carry the agent's version: the Home Manager modules gate settings on it.
+  withDoppler =
+    name:
+    pkgs.writeShellApplication {
+      inherit name;
+      passthru = { inherit (llmAgents.${name}) version; };
+      runtimeInputs = [ pkgs.doppler ];
+      text = ''
+        status=0
+        doppler run \
+          --project ${dopplerProject} \
+          --config ${dopplerConfigs.${name}} \
+          -- \
+          ${lib.getExe llmAgents.${name}} "$@" || status=$?
+        if [ "$status" -ne 0 ] && [ -z "''${DOPPLER_TOKEN:-}" ] && [ -z "$(doppler configure get token --plain 2>/dev/null)" ]; then
+          echo "${name}: Doppler is not logged in on this machine, and ${name} gets its keys from Doppler (project ${dopplerProject}, config ${dopplerConfigs.${name}}). Run 'doppler login', then ${name} again; 'logins' lists every login." >&2
+        fi
+        exit "$status"
+      '';
+    };
+
+  piWrapped = withDoppler "pi";
+  codexWrapped = withDoppler "codex";
+
+  # `logins`: which of the per-machine logins are done, and the command for each missing
+  # one. bootstrap.sh ends with it.
+  logins = pkgs.writeShellApplication {
+    name = "logins";
+    runtimeInputs = [ pkgs.coreutils ];
     text = ''
-      ${lib.getExe pkgs.doppler} run \
-        --project default \
-        --config dev_codex \
-        -- \
-        ${lib.getExe llmAgents.codex} "$@"
+      PATH=${config.home.profileDirectory}/bin:$PATH
+      doppler_project=${dopplerProject}
+      doppler_configs=${lib.escapeShellArg (lib.concatStringsSep " " (lib.attrValues dopplerConfigs))}
+      pi=${lib.getExe llmAgents.pi}
+      codex=${lib.getExe llmAgents.codex}
+      ${builtins.readFile ./agents/logins.sh}
     '';
   };
 
@@ -299,6 +319,8 @@ in
 
   # Pi's MCP servers and its open-tui.json defaults.
   home = {
+    packages = [ logins ];
+
     file.".pi/agent/mcp.json".text = builtins.toJSON {
       mcpServers = {
         wit = {
