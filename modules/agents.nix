@@ -193,6 +193,7 @@ in
           "chatgpt/gpt-6.2-sol"
           "chatgpt/gpt-6.2-astra"
           "chatgpt/gpt-6.1-terra"
+          "chatgpt/gpt-daybreak-blue-latest"
           "radius/recursive/flint"
           "radius/glm-5.3-flash"
           "radius/gemini-4-neon"
@@ -200,6 +201,8 @@ in
         modelThinkingLevels = {
           "chatgpt/gpt-6.2-astra" = "xhigh";
           "chatgpt/gpt-6.2-sol" = "xhigh";
+          "chatgpt/gpt-daybreak-blue-latest" = "xhigh";
+          "radius/glm-5.3-flash" = "max";
           "radius/gemini-4-neon" = "high";
         };
         enableInstallTelemetry = false;
