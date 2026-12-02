@@ -17,22 +17,57 @@ let
 in
 {
   flake.modules.homeManager.workstation =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
+      agents = self.packages.${pkgs.stdenv.hostPlatform.system};
+      dopplerProject = "default";
+      dopplerAgents = [
+        "claude"
+        "pi"
+        "codex"
+      ];
+
       # Only the personal workstation injects Doppler secrets, at launch (never activation).
+      # That needs `doppler login` once per machine; without it the launcher says so.
       withDoppler =
         name:
         let
-          package = self.packages.${pkgs.stdenv.hostPlatform.system}.${name};
+          package = agents.${name};
         in
         pkgs.writeShellApplication {
           inherit name;
           # Home Manager gates agent settings on the upstream version.
           passthru = { inherit (package) version; };
+          runtimeInputs = [ pkgs.doppler ];
           text = ''
-            exec ${lib.getExe pkgs.doppler} run --project default --config dev_${name} -- ${lib.getExe package} "$@"
+            if [ -z "''${DOPPLER_TOKEN:-}" ] && [ -z "$(doppler configure get token --plain 2>/dev/null)" ]; then
+              echo "${name}: Doppler is not logged in on this machine, and ${name} gets its keys from Doppler (project ${dopplerProject}, config dev_${name}). Run 'doppler login', then ${name} again; 'logins' lists every login." >&2
+            fi
+            exec doppler run --project ${dopplerProject} --config dev_${name} -- ${lib.getExe package} "$@"
           '';
         };
+
+      # `logins`: which of the per-machine logins are done, and the command for each missing
+      # one. bootstrap.sh ends with it.
+      logins = pkgs.writeShellApplication {
+        name = "logins";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
+          PATH=${config.home.profileDirectory}/bin:$PATH
+          doppler_project=${dopplerProject}
+          doppler_configs=${
+            lib.escapeShellArg (lib.concatMapStringsSep " " (name: "dev_${name}") dopplerAgents)
+          }
+          pi=${lib.getExe agents.pi}
+          codex=${lib.getExe agents.codex}
+          ${builtins.readFile ./logins.sh}
+        '';
+      };
     in
     {
       # switches off 'man home-configuration.nix'
@@ -59,6 +94,8 @@ in
         stateVersion = "26.05";
 
         sessionPath = [ "$HOME/.local/bin" ];
+
+        packages = [ logins ];
 
         sessionVariables = {
           EDITOR = "nvim";

@@ -9,6 +9,8 @@
       model_provider = "chatgpt";
       service_tier = "default";
       model_providers.chatgpt = {
+        # Codex refuses to load a provider without a name.
+        name = "chatgpt";
         env_key = "CHATGPT_GATEWAY_TOKEN";
         model_catalog_url = "https://codex.tomasroda.com/v1/models";
         base_url = "https://codex.tomasroda.com/v1";
