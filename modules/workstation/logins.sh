@@ -4,8 +4,8 @@
 # each, and the command for each missing one. It prints no credential. --setup then offers
 # to run each missing login in turn. Exit status 1 while a login is missing.
 #
-# modules/agents.nix sets doppler_project, doppler_configs, pi and codex (the two agents
-# without their Doppler wrapper) and puts the profile on PATH.
+# modules/workstation/aspect.nix sets doppler_project, doppler_configs, pi and codex (those
+# two agents without their Doppler launcher) and puts the profile on PATH.
 
 usage() {
   echo "usage: logins [--setup]"
@@ -33,13 +33,13 @@ login() {
 }
 
 login "Doppler" \
-  "pi and codex: both start through 'doppler run' (project $doppler_project, configs ${doppler_configs// /, })" \
+  "claude, pi and codex: each starts through 'doppler run' (project $doppler_project, configs ${doppler_configs// /, })" \
   "doppler login" \
   "It shows a link and a code. Answer n when it offers to open a browser on a machine without one."
 login "Claude Code" \
   "claude" \
   "claude auth login" \
-  "It shows a link; paste the code the page gives you."
+  "Needs Doppler first: claude starts through it. It shows a link; paste the code the page gives you."
 login "GitHub" \
   "git over HTTPS to github.com (gh is the credential helper) and gh" \
   "gh auth login --hostname github.com --git-protocol https --web" \

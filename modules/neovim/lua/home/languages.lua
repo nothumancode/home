@@ -1,6 +1,6 @@
 -- Syntax, language servers, completion, diagnostics, linting and formatting.
--- Servers are on Neovim's PATH (modules/neovim.nix); formatters and linters come from
--- home.dev_tools (dev_tools.lua) and are installed globally (modules/packages.nix).
+-- The profile puts the servers, formatters and linters on Neovim's PATH.
+-- home.dev_tools maps formatters and linters to filetypes.
 local M = {}
 
 -- Python: ty owns types and navigation, Ruff owns lint diagnostics and fixes.

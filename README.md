@@ -6,10 +6,11 @@ commands are in [AGENTS.md](AGENTS.md).
 
 ## A machine
 
-The flake builds one configuration for three accounts, `rodat` (`/home/rodat`), `cua`
-(`/home/cua`) and `root` (`/root`), on x86_64-linux and aarch64-linux: WSL, native
-Linux, VMs and containers. CI builds the six generations, pushes them to the `thehuman`
-cache and records their store paths on the `generations` branch.
+The workstation aspect builds one configuration for three accounts, `rodat`
+(`/home/rodat`), `cua` (`/home/cua`) and `root` (`/root`), on x86_64-linux and
+aarch64-linux: WSL, native Linux, VMs and containers. CI builds the six generations,
+pushes them to the `thehuman` cache and records their store paths on the `generations`
+branch.
 
 On a new machine, as the account to set up:
 
@@ -46,7 +47,7 @@ machine.
 
 | Login | Needed by | Command |
 | --- | --- | --- |
-| Doppler | `pi` and `codex`: both start through `doppler run` ([Secrets](#secrets)) | `doppler login` |
+| Doppler | `claude`, `pi` and `codex`: each starts through `doppler run` ([Secrets](#secrets)) | `doppler login` |
 | Claude Code | `claude` | `claude auth login` |
 | GitHub | git over HTTPS to github.com (`gh` is the credential helper) and `gh` | `gh auth login --hostname github.com --git-protocol https --web` |
 | Pi (radius) | the `radius/*` models and the radius MCP server | `pi auth login radius --no-browser` |
@@ -74,9 +75,49 @@ but nothing asks for them until the first activation has written
 `~/.config/nix/nix.conf`, so a first `home-manager switch` builds everything, Codex
 included. A host that is already set up takes a changed list with `trust-caches`.
 
+## How the aspects fit together
+
+The root uses [Dendritic Nix](https://dendrix.denful.dev/Dendritic.html). It discovers `modules/**/aspect.nix` with import-tree. Each feature contributes its Home Manager module at `modules.homeManager.<name>` and its packages, checks or development shells under the matching system. The standalone manifest in the same directory imports **the same aspect**. Other files there are private implementation or assets, not extra top-level modules. The workstation aspect selects features and owns account-specific settings; the quality aspect supplies the formatter and integration checks. No NixOS target or `extraSpecialArgs` is required.
+
+## Use a feature without the full workstation
+
+From this checkout, these commands use each feature’s own flake and lock file. None requires Home Manager:
+
+```sh
+nix run ./modules/bash                    # interactive; exit to return
+nix run ./modules/nix -- --dry-run        # preview only
+nix run ./modules/claude -- --version
+nix run ./modules/pi -- --version
+nix run ./modules/codex -- --version
+```
+
+The Bash launcher reads its packaged interactive rcfile instead of your `~/.bashrc`. It provides the same Bash history, aliases, shell options, completion, WSL PATH filter and ble.sh setup as the workstation. It does not install dotfiles or change your login shell. Direnv, tmux, fzf, zoxide and the other shared CLI tools are separate (`modules/cli/`); the full home still enables them. The cache command without `--dry-run` can modify the system daemon configuration and restart the daemon.
+
+In another Home Manager flake, add only the feature you need:
+
+```nix
+inputs.workstation-bash.url = "github:nothumancode/home?dir=modules/bash";
+# In homeManagerConfiguration.modules (alongside your account configuration):
+# inputs.workstation-bash.homeModules.default
+```
+
+Use `?dir=modules/<feature>` for a standalone input. From the whole flake use e.g. `imports = [ inputs.workstation.modules.homeManager.git ];`. The previous `homeModules.git` spelling still works. Update a standalone lock with e.g. `nix flake update --flake ./modules/pi`; CI checks each lock independently.
+
+| Feature | Standalone example | What Home Manager adds |
+| --- | --- | --- |
+| `git` | `nix run ./modules/git -- config alias.dft` | Git settings, LFS, delta, difftastic, lazygit and gh. Personal author identity is only in the workstation. |
+| `neovim` | `nix run ./modules/neovim` | Editor aliases, XDG config and EditorConfig. Both modes include plugins and language tools; agent shortcuts require those CLIs on PATH. |
+| `cli` | `nix shell ./modules/cli -c tmux -V` | Persistent tool settings and shell integrations. |
+| `packages` | `nix shell ./modules/packages -c wit --version` | Installs the same tools in the user profile. |
+| `home-manager` | `nix run ./modules/home-manager -- --help` | Installs `rebuild`. Running it **without** `--help` switches the checkout at `~/.config/home-manager`. |
+
+All ten packages are also available at the root by feature name, except `.#trust-caches` for `nix` and `.#rebuild` for `home-manager`.
+
+Standalone agent packages run the upstream CLI without installing settings, injecting credentials or adding hooks. Each Home Manager adapter applies only that agent’s preset, with writable settings. Pi includes its model definitions and Open TUI defaults; its local MCP servers are opt-in (`workstation.pi.enableLocalMcp = true;` requires `wit` and `cns` on PATH). Only the full workstation enables those servers, adds Brain hooks and wraps the agent commands in Doppler.
+
 ## Neovim
 
-`modules/neovim.nix` pins every plugin, parser and language server through
+`modules/neovim/profile.nix` selects every plugin, parser and language server through
 `flake.lock`; nothing downloads at startup. Press **Space** and pause for the
 key guide. `:Theme light`, `:Theme dark` or Space u t choose the Geist palette
 and the choice survives restart; `:Theme auto` follows the terminal again.
@@ -101,9 +142,10 @@ Font is needed.
 
 ## Updates and the cache
 
-On every push to `main` and every pull request from this repository, CI builds the
-generations of the three accounts on an x86_64-linux and an aarch64-linux runner and
-pushes them to the `thehuman` Cachix cache. It then writes their store paths to the
+On every push to `main` and every pull request from this repository, CI checks each
+feature with its own lock and builds the generations of the three accounts, on an
+x86_64-linux and an aarch64-linux runner, and pushes them to the `thehuman` Cachix
+cache. It then writes their store paths to the
 `generations` branch (`revs/COMMIT/SYSTEM`, and `refs/BRANCH/SYSTEM` for the head of a
 branch), which is all `bootstrap.sh` reads to find a generation. Last, it sets up fresh
 hosts with `tests/bootstrap.sh`, one per account, and fails when a host builds anything
@@ -115,11 +157,4 @@ cached before you merge and switch.
 
 ## Secrets
 
-This configuration holds no secret, and activation fetches none: it makes no network
-call and logs nothing in. Two tools read secrets when they start. `pi` and `codex` are
-wrappers that run the agent through `doppler run` (project `default`, configs `dev_pi`
-and `dev_codex`), which puts the gateway keys their settings name into the environment
-(`CODEX_GATEWAY_TOKEN` for Pi, `CHATGPT_GATEWAY_TOKEN` for Codex). So both need
-`doppler login` once per machine, from an account that can read those two configs;
-without it they stop and say so. Every other tool stores its own credentials on each
-machine ([Logins](#logins)).
+The full home launches Claude, Pi and Codex with `doppler run` in project `default`, using `dev_claude`, `dev_pi` and `dev_codex` respectively. Sign in to Doppler per machine before running those launchers; without the login a launcher says so and names `doppler login`, and [`logins`](#logins) shows the state of every login. Each agent, including hooks or subprocesses it starts, can inherit the secrets in its Doppler config. Keep each config least-privileged; use `nix run .#claude` for an unwrapped Claude CLI. No secrets are fetched during evaluation, build or activation. Standalone packages and individual home modules do not inject credentials; supply your own runtime login or provider credentials.

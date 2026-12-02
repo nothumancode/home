@@ -1,5 +1,5 @@
 -- Navigation, editing helpers, Git and the keymap guide. Plugins come from mini.nvim
--- and which-key, installed by modules/neovim.nix. Icons stay ASCII: no Nerd Font is assumed.
+-- and which-key, installed by the Neovim aspect. Icons stay ASCII: no Nerd Font is assumed.
 local M = {}
 
 local function map(mode, lhs, rhs, desc)
