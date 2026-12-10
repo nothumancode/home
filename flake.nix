@@ -10,9 +10,6 @@
   inputs.llm-agents.url = "github:numtide/llm-agents.nix";
   inputs.llm-agents.inputs.nixpkgs.follows = "nixpkgs";
 
-  inputs.nixvim.url = "github:nix-community/nixvim";
-  inputs.nixvim.inputs.nixpkgs.follows = "nixpkgs";
-
   outputs =
     inputs@{ nixpkgs, home-manager, ... }:
     let
@@ -25,7 +22,6 @@
 
         modules = [
           inputs.catppuccin.homeModules.catppuccin
-          inputs.nixvim.homeModules.nixvim
           ./home.nix
         ];
 
