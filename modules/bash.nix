@@ -56,7 +56,7 @@ in
   programs.starship = {
     enable = true;
     settings = {
-      # Same roles as the old neovim theme: blue directories, mauve (the accent) for the branch.
+      # Same roles as neovim: blue directories, mauve (the accent) for the branch.
       directory.style = "bold blue";
       git_branch.style = "bold mauve";
       package.style = "bold peach"; # default is 256-colour 208

@@ -6,17 +6,22 @@
     ./modules/bash.nix
     ./modules/claude.nix
     ./modules/core.nix
+    ./modules/fnox.nix
     ./modules/git.nix
     ./modules/mcp.nix
     ./modules/nh.nix
+    ./modules/nixvim.nix
     ./modules/pi.nix
     ./modules/tls.nix
-    ./modules/vim.nix
+    ./modules/tmux.nix
   ];
 
   home.username = "rodat";
   home.homeDirectory = "/home/rodat";
   home.stateVersion = "26.11"; # Please read the comment before changing.
+  home.sessionVariables = {
+    EDITOR = "nvim";
+  };
 
   # No programs.home-manager: nh (modules/nh.nix) does the switching, so the CLI is dead weight.
 

@@ -69,6 +69,11 @@ in
         max_disk_usage = "10%";
       };
 
+      # Atuin AI: `?` on an empty prompt (or `atuin ai inline`) turns a request into a
+      # command. Set here because its own "Enable" prompt can't write this read-only file.
+      # It sends neither the directory nor the last command unless ai.opening.* says so.
+      ai.enabled = true;
+
       # AI agent sessions (Claude Code, Codex, …): searchable with
       # `atuin threads search`, resumable with `atuin resume` (Ctrl-T),
       # and readable over MCP.
