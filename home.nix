@@ -7,6 +7,7 @@
     ./modules/claude.nix
     ./modules/core.nix
     ./modules/git.nix
+    ./modules/mcp.nix
     ./modules/nixvim.nix
     ./modules/utilities.nix
   ];
