@@ -9,6 +9,8 @@
     ./modules/git.nix
     ./modules/mcp.nix
     ./modules/nixvim.nix
+    ./modules/pi.nix
+    ./modules/tls.nix
     ./modules/utilities.nix
   ];
 

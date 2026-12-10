@@ -15,10 +15,12 @@ in
     # Socket-activated systemd user service (sets daemon.enabled and
     # daemon.systemd_socket). Thread capture runs inside the daemon, so it
     # has to be up from login, not only after the first shell command.
+    # Leave daemon.autostart unset: atuin rejects it with systemd_socket.
     daemon.enable = true;
 
-    # Written to ~/.config/atuin/config.toml. Keys are checked against
-    # `atuin config get -r <key>` for the pinned atuin version.
+    # Written to ~/.config/atuin/config.toml. Check keys against
+    # `atuin default-config` for the pinned version: `atuin config get -r`
+    # echoes back any key that is set, known or not.
     settings = {
       dialect = "uk";
       auto_sync = true;
@@ -39,18 +41,31 @@ in
         height = "60%";
       };
 
-      ai = {
-        enabled = true;
-        file = "ai.log";
-        level = "info";
-        retention = "4d";
-      };
+      # `atuin history list` (and agents reading it) get the exit code,
+      # directory and author (you, or the agent that ran it) on every line.
+      history_format = "{time}\t{exit}\t{duration}\t{directory}\t{author}\t{command}";
+      ui.columns = [
+        "exit"
+        "duration"
+        "time"
+        {
+          type = "directory";
+          width = 24;
+        }
+        "command"
+      ];
 
-      daemon.autostart = true;
-
+      # Output capture: `atuin init` re-execs each interactive shell inside
+      # `atuin pty-proxy`, which hands every command's terminal output to the
+      # daemon (atuin_output / atuin_output_search over MCP). Experimental;
+      # set pty_proxy.enabled = false to turn it off. Full-screen programs
+      # (vim, less) and space-prefixed commands are not captured.
+      pty_proxy.enabled = true;
       output = {
         enabled = true;
-        max_output_size = "1MB";
+        # Per command; beyond this atuin keeps the start and the end. Big
+        # enough for whole nix build logs.
+        max_output_size = "8MB";
         max_disk_usage = "10%";
       };
 
