@@ -221,6 +221,20 @@ in
           package = null;
         };
 
+        # JS/TS lint (correctness rules) with no project config needed. lspconfig
+        # only starts it beside an .oxlintrc or an oxlint dependency, so fall
+        # back to the project, repo or file directory. A project's own oxlint
+        # in node_modules still wins.
+        oxlint = {
+          enable = true;
+          config.root_dir.__raw = ''
+            function(bufnr, on_dir)
+              on_dir(vim.fs.root(bufnr, { '.oxlintrc.json', 'package.json', '.git' })
+                or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
+            end
+          '';
+        };
+
         bashls.enable = true;
 
         # Nix, with completion for nixpkgs and for this Home Manager config's options.
@@ -236,6 +250,8 @@ in
         # Markdown links, headings and references. markdown-oxide rather than
         # marksman, which needs the .NET runtime (~90 MiB more).
         markdown_oxide.enable = true;
+        # Markdown lint; settings in modules/dev-tools.nix (rumdl.toml).
+        rumdl.enable = true;
 
         # Schema-aware completion, hover and validation. A schema is picked from,
         # in order: a reference in the file itself, then the SchemaStore catalog
@@ -350,6 +366,7 @@ in
     };
 
     # Completion menu: LSP (libraries included), paths, snippets, buffer words.
+    # The selected item is also previewed inline as ghost text.
     # <C-space> open, <C-n>/<C-p> move, <Tab> or <C-y> accept, <C-e> close.
     # <Tab> accepts whatever suggestion is showing: the menu's selected (or
     # first) item, else the inline ghost-text completion (lsp.inlineCompletion);
@@ -367,6 +384,7 @@ in
           ];
         };
         completion.documentation.auto_show = true;
+        completion.ghost_text.enabled = true;
         signature.enabled = true;
         sources.default = [ "lsp" "path" "snippets" "buffer" ];
       };

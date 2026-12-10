@@ -6,6 +6,7 @@
     ./modules/bash.nix
     ./modules/claude.nix
     ./modules/core.nix
+    ./modules/dev-tools.nix
     ./modules/fnox.nix
     ./modules/git.nix
     ./modules/mcp.nix
