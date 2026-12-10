@@ -36,6 +36,9 @@ in
       ];
       compaction.enabled = true;
       defaultTools = [ "+codemode" ];
+      # pi installs these with npm, and Node is not in the profile. When adding or updating
+      # them, run pi as `nix shell nixpkgs#nodejs_24 -c pi …`: a bare `npm` here would be
+      # Windows' (WSL interop puts /mnt/c/Program Files/nodejs on PATH).
       packages = [
         "npm:pi-atuin"
         "npm:@nothumanwork/pi-tps"
