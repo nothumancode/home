@@ -2,6 +2,7 @@
 {
   home.packages = [
     pkgs.coreutils
+    pkgs.doppler
     pkgs.lsd
     pkgs.fd
     pkgs.fzf
