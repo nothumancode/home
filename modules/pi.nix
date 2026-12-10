@@ -6,6 +6,22 @@ in
   programs.pi-coding-agent = {
     enable = true;
     package = pi;
+    models = {
+      providers = {
+        openai.modelOverrides = {
+          "gpt-6.2-astra".contextWindow = 400000;
+        };
+        openrouter.modelOverrides = {
+          "~anthropic/claude-fable-latest".contextWindow = 400000;
+          "~anthropic/claude-opus-latest".contextWindow = 400000;
+          "~anthropic/claude-sonnet-latest".contextWindow = 400000;
+        };
+        radius.modelOverrides = {
+          "gemini-4-neon".contextWindow = 400000;
+        };
+      };
+    };
+
     settings = {
       defaultModel = "gpt-6.2-astra";
       defaultProvider = "openai";
@@ -27,21 +43,6 @@ in
         "npm:@nothumanwork/pi-context-management"
         "npm:@sanity-labs/pi-mcp-events"
       ];
-      models = {
-        providers = {
-          openai.modelOverrides = {
-            "gpt-6.2-astra".contextWindow = 400000;
-          };
-          openrouter.modelOverrides = {
-            "~anthropic/claude-fable-latest".contextWindow = 400000;
-            "~anthropic/claude-opus-latest".contextWindow = 400000;
-            "~anthropic/claude-sonnet-latest".contextWindow = 400000;
-          };
-          radius.modelOverrides = {
-            "gemini-4-neon".contextWindow = 400000;
-          };
-        };
-      };
     };
   };
 }
