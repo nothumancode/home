@@ -7,12 +7,11 @@
     ./modules/claude.nix
     ./modules/core.nix
     ./modules/git.nix
-    ./modules/home-manager.nix
     ./modules/mcp.nix
+    ./modules/nh.nix
     ./modules/nixvim.nix
     ./modules/pi.nix
     ./modules/tls.nix
-    ./modules/utilities.nix
   ];
 
   home.username = "rodat";
