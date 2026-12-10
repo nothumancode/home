@@ -13,6 +13,9 @@ let
       shfmt
       taplo
     ];
+    # Outside a git repo treefmt would fall back to the config file's directory,
+    # /nix/store, and walk all of it; fail instead.
+    settings.tree-root-cmd = "git rev-parse --show-toplevel";
     settings.formatter = {
       nixfmt = {
         command = "nixfmt";
