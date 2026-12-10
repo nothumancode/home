@@ -51,10 +51,13 @@ in
     # unwrapped nvim on PATH does not load a config it has no plugins for
     wrapRc = true;
 
-    # bundle some language runtimes
-    withPerl = true;
-    withNodeJs = true;
-    withPython3 = true;
+    # No Perl, Node, Python or Ruby hosts for remote plugins: none of the
+    # plugins here is one, and the hosts cost ~55 MiB. This only drops the
+    # :perl, :python3 and :ruby commands.
+    withPerl = false;
+    withNodeJs = false;
+    withPython3 = false;
+    withRuby = false;
 
     colorschemes.catppuccin.enable = true;
     plugins.lualine.enable = true;
@@ -181,37 +184,41 @@ in
 
         # TypeScript / JavaScript, including self-contained Bun scripts
         # (see nixvim/lua/standalone_scripts/bun.lua).
-        vtsls = {
+        # typescript-language-server rather than vtsls: same tsserver
+        # underneath, without vtsls's own copy of Node (~230 MiB less).
+        ts_ls = {
           enable = true;
           config = {
+            # lspconfig's ts_ls cmd ignores cmd_env, which the plugin below
+            # reads; same command (a project's own server first), with it.
+            cmd.__raw = ''
+              function(dispatchers, config)
+                local cmd = 'typescript-language-server'
+                local local_cmd = config.root_dir and vim.fs.joinpath(config.root_dir, 'node_modules/.bin', cmd)
+                if local_cmd and vim.fn.executable(local_cmd) == 1 then
+                  cmd = local_cmd
+                end
+                return vim.lsp.rpc.start({ cmd, '--stdio' }, dispatchers, { cwd = config.cmd_cwd, env = config.cmd_env })
+              end
+            '';
             cmd_env.NVIM_BUN_SCRIPTS_DIR.__raw = "require('standalone_scripts.bun').dir";
-            settings.vtsls.tsserver.globalPlugins = [
+            init_options.plugins = [
               {
                 name = "tsserver-bun-scripts";
                 location = "${bunScriptsTsserverPlugin}";
-                enableForWorkspaceTypeScriptVersions = true;
                 languages = [ "javascript" "javascriptreact" "typescript" "typescriptreact" ];
               }
             ];
           };
         };
 
-        # Rust. cargo/rustc/rustfmt from nixpkgs go last on PATH, so a rustup or
-        # devshell toolchain takes precedence.
+        # Rust is rare here, so nothing is installed for it (a toolchain and
+        # rust-analyzer were ~1.8 GiB). rust-analyzer starts when a devshell or
+        # rustup puts it on PATH, e.g. `nix shell nixpkgs#rust-analyzer
+        # nixpkgs#cargo nixpkgs#rustc nixpkgs#rustfmt`.
         rust_analyzer = {
           enable = true;
-          packageFallback = true;
-          cargo.enable = true;
-          rustc.enable = true;
-          rustfmt.enable = true;
-          # The nixpkgs rustc has no std sources; point rust-analyzer at them
-          # only when that fallback rustc is the one in use.
-          config.cmd_env.__raw = ''
-            (vim.env.RUST_SRC_PATH == nil
-              and vim.fn.exepath('rustc') == '${nixvimCfg.lsp.servers.rust_analyzer.rustc.package}/bin/rustc'
-              and { RUST_SRC_PATH = '${pkgs.rustPlatform.rustLibSrc}' })
-              or nil
-          '';
+          package = null;
         };
 
         bashls.enable = true;
@@ -226,7 +233,9 @@ in
           };
         };
 
-        marksman.enable = true;
+        # Markdown links, headings and references. markdown-oxide rather than
+        # marksman, which needs the .NET runtime (~90 MiB more).
+        markdown_oxide.enable = true;
 
         # Schema-aware completion, hover and validation. A schema is picked from,
         # in order: a reference in the file itself, then the SchemaStore catalog
@@ -275,7 +284,9 @@ in
           in
           {
             python = [ "ruff_organize_imports" "ruff_format" ];
-            rust = [ "rustfmt" ];
+            # Only when a toolchain provides rustfmt; otherwise conform would
+            # warn on the first save of a Rust file.
+            rust.__raw = "function() return vim.fn.executable('rustfmt') == 1 and { 'rustfmt' } or {} end";
             sh = [ "shfmt" ];
             bash = [ "shfmt" ];
             nix = [ "nixfmt" ];

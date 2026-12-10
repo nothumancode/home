@@ -61,8 +61,12 @@ local queue, queued, failed = {}, {}, {}
 local running, changed = false, false
 
 local function reload_tsserver()
-  for _, client in ipairs(vim.lsp.get_clients({ name = 'vtsls' })) do
-    client:request('workspace/executeCommand', { command = 'typescript.reloadProjects', arguments = {} })
+  for _, client in ipairs(vim.lsp.get_clients({ name = 'ts_ls' })) do
+    -- tsserver sends no reply to reloadProjects, so don't wait for one.
+    client:request('workspace/executeCommand', {
+      command = 'typescript.tsserverRequest',
+      arguments = { 'reloadProjects', vim.NIL, { expectsResult = false } },
+    })
   end
 end
 

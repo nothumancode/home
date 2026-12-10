@@ -20,10 +20,39 @@ in
     # Written to ~/.config/atuin/config.toml. Keys are checked against
     # `atuin config get -r <key>` for the pinned atuin version.
     settings = {
+      dialect = "uk";
+      auto_sync = true;
+      update_check = false;
+
       search_mode = "daemon-fuzzy";
+      filter_mode = "global";
       enter_accept = true;
+      command_chaining = true;
+      keymap_mode = "emacs";
+
       # Up arrow walks this shell's history; Ctrl-R searches everything.
       filter_mode_shell_up_key_binding = "session";
+
+      tmux = {
+        enabled = true;
+        width = "80%";
+        height = "60%";
+      };
+
+      ai = {
+        enabled = true;
+        file = "ai.log";
+        level = "info";
+        retention = "4d";
+      };
+
+      daemon.autostart = true;
+
+      output = {
+        enabled = true;
+        max_output_size = "1MB";
+        max_disk_usage = "10%";
+      };
 
       # AI agent sessions (Claude Code, Codex, …): searchable with
       # `atuin threads search`, resumable with `atuin resume` (Ctrl-T),

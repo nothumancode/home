@@ -1,4 +1,10 @@
-{ lib, ... }:
+{ config, lib, ... }:
+let
+  starshipFlavor = config.catppuccin.starship.flavor;
+  starshipPalette =
+    (lib.importTOML "${config.catppuccin.sources.starship}/${starshipFlavor}.toml")
+    .palettes."catppuccin_${starshipFlavor}";
+in
 {
   # Theme every enabled program that has a catppuccin port (atuin, starship,
   # vivid, …). Bash has no port of its own: it is themed through its prompt
@@ -30,6 +36,7 @@
       gc = "git commit -m";
       ga = "git add -A";
       gp = "git push";
+      ls = "lsd";
     };
 
     # Home Manager now owns ~/.bashrc, so the terminal's shell integration that
@@ -43,8 +50,25 @@
     '';
   };
 
-  # Prompt, themed by catppuccin.starship.
-  programs.starship.enable = true;
+  # Prompt, themed by catppuccin.starship. That port only adds a palette, so a
+  # default style keeps its terminal ANSI colour unless its name is in the
+  # palette: directory (cyan) and git_branch (purple) came out off-theme.
+  programs.starship = {
+    enable = true;
+    settings = {
+      # Same roles as neovim: blue directories, mauve (the accent) for the branch.
+      directory.style = "bold blue";
+      git_branch.style = "bold mauve";
+      package.style = "bold peach"; # default is 256-colour 208
+
+      # Other modules that default to cyan or purple get the colours
+      # catppuccin's own terminal themes use for those slots.
+      palettes."catppuccin_${starshipFlavor}" = {
+        cyan = starshipPalette.teal;
+        purple = starshipPalette.pink;
+      };
+    };
+  };
 
   # LS_COLORS for ls, lsd, fd, tree, …, themed by catppuccin.vivid.
   programs.vivid.enable = true;

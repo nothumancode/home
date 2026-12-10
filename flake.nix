@@ -3,7 +3,7 @@
 
   inputs.home-manager.url = "github:nix-community/home-manager";
   inputs.home-manager.inputs.nixpkgs.follows = "nixpkgs";
- 
+
   inputs.catppuccin.url = "github:catppuccin/nix";
   inputs.catppuccin.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -24,12 +24,12 @@
         inherit pkgs;
 
         modules = [
-	        inputs.catppuccin.homeModules.catppuccin
-	        inputs.nixvim.homeModules.nixvim
-	        ./home.nix
-	      ];
+          inputs.catppuccin.homeModules.catppuccin
+          inputs.nixvim.homeModules.nixvim
+          ./home.nix
+        ];
 
-	      extraSpecialArgs = { inherit inputs; };
+        extraSpecialArgs = { inherit inputs; };
       };
     };
 }

@@ -11,6 +11,14 @@ let
       pr = "";
       sessionUrl = false;
     };
+    modelSettings = {
+      "claude-opus-5-5" = {
+        effortLevel = "xhigh";
+      };
+      "claude-fable-5-2" = {
+        effortLevel = "high";
+      };
+    };
     switchModelsOnFlag = false;
     effortLevel = "xhigh";
     advisorModel = "fable";
