@@ -8,6 +8,5 @@
     pkgs.fzf
     pkgs.gawk
     pkgs.ripgrep
-    pkgs.wl-clipboard
   ];
 }

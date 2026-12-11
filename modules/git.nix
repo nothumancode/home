@@ -1,6 +1,3 @@
-let
-  workHost = "leadforensics.ghe.com";
-in
 {
   programs.git = {
     enable = true;
@@ -48,18 +45,6 @@ in
       commit.verbose = true;
       help.autocorrect = "prompt";
     };
-
-    # Work identity for any repo whose remote points at the GHE host.
-    includes = [
-      {
-        condition = "hasconfig:remote.*.url:https://${workHost}/**";
-        contents.user.email = "rodat@${workHost}";
-      }
-      {
-        condition = "hasconfig:remote.*.url:git@${workHost}:*/**";
-        contents.user.email = "rodat@${workHost}";
-      }
-    ];
   };
 
   programs.gh = {
@@ -70,7 +55,6 @@ in
       hosts = [
         "https://github.com"
         "https://gist.github.com"
-        "https://${workHost}"
       ];
     };
   };

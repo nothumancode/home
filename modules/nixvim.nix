@@ -62,8 +62,6 @@ in
     colorschemes.catppuccin.enable = true;
     plugins.lualine.enable = true;
 
-    clipboard.providers.wl-copy.enable = true;
-
     globals = {
       mapleader = " ";
       maplocalleader = " ";

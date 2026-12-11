@@ -16,7 +16,7 @@ in
   programs.nh = {
     enable = true;
     # Exported as NH_FLAKE so bare `nh home switch|build|repl` find this config;
-    # nh picks homeConfigurations.<user>@<host>, then .<user> (here: rodat).
+    # nh picks homeConfigurations.<user>@<host>, then .<user> (here: tomas).
     flake = "${config.home.homeDirectory}/.config/home-manager";
 
     clean = {

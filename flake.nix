@@ -1,5 +1,5 @@
 {
-  description = "Home Manager configuration of rodat";
+  description = "Home Manager configuration of tomas";
 
   inputs.home-manager.url = "github:nix-community/home-manager";
   inputs.home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -15,13 +15,10 @@
 
   outputs =
     inputs@{ nixpkgs, home-manager, ... }:
-    let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
-    in
     {
-      homeConfigurations."rodat" = home-manager.lib.homeManagerConfiguration {
-        inherit pkgs;
+      # nh picks homeConfigurations.<user>, so the name must match the login name.
+      homeConfigurations."tomas" = home-manager.lib.homeManagerConfiguration {
+        pkgs = nixpkgs.legacyPackages."aarch64-darwin";
 
         modules = [
           inputs.catppuccin.homeModules.catppuccin
