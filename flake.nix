@@ -22,7 +22,7 @@
             inputs.nixvim.homeModules.nixvim
             ./home.nix
           ];
-          extraSpecialArgs = { inherit homeName; };
+          extraSpecialArgs = { inherit homeName inputs; };
         };
     in
     {
