@@ -1,5 +1,11 @@
 # nh drives this Home Manager config: `rebuild` applies it, the nh-clean timer prunes old generations.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  homeName,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.programs.nh;
 
@@ -15,9 +21,10 @@ in
 {
   programs.nh = {
     enable = true;
-    # Exported as NH_FLAKE so bare `nh home switch|build|repl` find this config;
-    # nh picks homeConfigurations.<user>@<host>, then .<user> (here: tomas).
-    flake = "${config.home.homeDirectory}/.config/home-manager";
+    # Remember the Linux target for both rebuild and bare nh home commands.
+    flake =
+      "${config.home.homeDirectory}/.config/home-manager"
+      + lib.optionalString (homeName != config.home.username) "#${homeName}";
 
     clean = {
       enable = true;

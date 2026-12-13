@@ -1,4 +1,10 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  homeName,
+  lib,
+  pkgs,
+  ...
+}:
 let
   nixvimCfg = config.programs.nixvim;
   flakeDir = "${config.xdg.configHome}/home-manager";
@@ -240,7 +246,7 @@ in
           enable = true;
           config.settings.nixd = {
             nixpkgs.expr = ''import (builtins.getFlake "${flakeDir}").inputs.nixpkgs { }'';
-            options.home-manager.expr = ''(builtins.getFlake "${flakeDir}").homeConfigurations."${config.home.username}".options'';
+            options.home-manager.expr = ''(builtins.getFlake "${flakeDir}").homeConfigurations."${homeName}".options'';
             formatting.command = [ "nixfmt" ];
           };
         };

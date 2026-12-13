@@ -7,26 +7,28 @@
   inputs.catppuccin.url = "github:catppuccin/nix";
   inputs.catppuccin.inputs.nixpkgs.follows = "nixpkgs";
 
-  inputs.llm-agents.url = "github:numtide/llm-agents.nix";
-  inputs.llm-agents.inputs.nixpkgs.follows = "nixpkgs";
-
   inputs.nixvim.url = "github:nix-community/nixvim";
   inputs.nixvim.inputs.nixpkgs.follows = "nixpkgs";
 
   outputs =
     inputs@{ nixpkgs, home-manager, ... }:
     {
-      # nh picks homeConfigurations.<user>, so the name must match the login name.
-      homeConfigurations."tomas" = home-manager.lib.homeManagerConfiguration {
-        pkgs = nixpkgs.legacyPackages."aarch64-darwin";
-
-        modules = [
-          inputs.catppuccin.homeModules.catppuccin
-          inputs.nixvim.homeModules.nixvim
-          ./home.nix
-        ];
-
-        extraSpecialArgs = { inherit inputs; };
+      homeConfigurations = builtins.mapAttrs (
+        homeName: system:
+        home-manager.lib.homeManagerConfiguration {
+          pkgs = nixpkgs.legacyPackages.${system};
+          modules = [
+            inputs.catppuccin.homeModules.catppuccin
+            inputs.nixvim.homeModules.nixvim
+            ./home.nix
+          ];
+          extraSpecialArgs = { inherit homeName; };
+        }
+      ) {
+        # Both Apple Silicon Macs use nh's default login-name lookup.
+        tomas = "aarch64-darwin";
+        "tomas@x86_64-linux" = "x86_64-linux";
+        "tomas@aarch64-linux" = "aarch64-linux";
       };
     };
 }
