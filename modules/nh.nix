@@ -14,7 +14,7 @@ let
     # Pass the flake explicitly: NH_FLAKE is only present in shells started after a switch.
     # --no-rom for the same reason as NH_ROM below.
     text = ''
-      exec ${lib.getExe cfg.package} home switch --no-rom --backup-extension backup ${lib.escapeShellArg cfg.flake} "$@"
+      exec ${lib.getExe cfg.package} home switch --no-rom ${lib.escapeShellArg cfg.flake} "$@"
     '';
   };
 in

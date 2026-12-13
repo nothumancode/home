@@ -30,6 +30,8 @@ let
 
     # The Linux CLI is static, but some of its bundled helpers use glibc.
     nativeBuildInputs = lib.optional isLinux pkgs.autoPatchelfHook;
+    # The bundled ARM64 Linux ripgrep needs libgcc_s.so.1.
+    buildInputs = lib.optional (system == "aarch64-linux") pkgs.stdenv.cc.cc.lib;
     dontUnpack = true;
     dontBuild = true;
     dontStrip = true;

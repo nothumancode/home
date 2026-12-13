@@ -27,7 +27,12 @@ let
       mkdir -p "$out/bin" "$out/libexec"
       mv pi "$out/libexec/"
       makeWrapper "$out/libexec/pi/pi" "$out/bin/pi" \
-        --prefix PATH : ${lib.makeBinPath [ pkgs.fd pkgs.ripgrep ]} \
+        --prefix PATH : ${
+          lib.makeBinPath [
+            pkgs.fd
+            pkgs.ripgrep
+          ]
+        } \
         --set PI_PACKAGE_DIR "$out/libexec/pi" \
         --set PI_SKIP_VERSION_CHECK 1 \
         --set PI_TELEMETRY 0

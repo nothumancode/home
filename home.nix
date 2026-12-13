@@ -21,6 +21,20 @@
   home.homeDirectory =
     (if pkgs.stdenv.hostPlatform.isDarwin then "/Users/" else "/home/") + config.home.username;
   home.stateVersion = "26.11"; # Please read the comment before changing.
+  # Keep earlier backups, even when an unmanaged dotfile reappears.
+  home.backupCommand = toString (
+    pkgs.writeShellScript "home-manager-backup" ''
+      base="$1.''${HOME_MANAGER_BACKUP_EXT:-backup}"
+      dest="$base"
+      n=0
+      while [[ -e "$dest" || -L "$dest" ]]; do
+        n=$((n + 1))
+        dest="$base.$n"
+      done
+      exec ${pkgs.coreutils}/bin/mv -T --update=none-fail -- "$1" "$dest"
+    ''
+  );
+
   home.sessionVariables = {
     EDITOR = "nvim";
   };

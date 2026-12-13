@@ -12,8 +12,8 @@
 
   outputs =
     inputs@{ nixpkgs, home-manager, ... }:
-    {
-      homeConfigurations = builtins.mapAttrs (
+    let
+      mkHome =
         homeName: system:
         home-manager.lib.homeManagerConfiguration {
           pkgs = nixpkgs.legacyPackages.${system};
@@ -23,8 +23,10 @@
             ./home.nix
           ];
           extraSpecialArgs = { inherit homeName; };
-        }
-      ) {
+        };
+    in
+    {
+      homeConfigurations = builtins.mapAttrs mkHome {
         # Both Apple Silicon Macs use nh's default login-name lookup.
         tomas = "aarch64-darwin";
         "tomas@x86_64-linux" = "x86_64-linux";

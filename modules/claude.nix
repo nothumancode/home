@@ -1,18 +1,19 @@
 { lib, pkgs, ... }:
 let
-  # Keep nixpkgs' native installer wrapper and Linux fixups, but pin the binaries
-  # from https://downloads.claude.ai/claude-code-releases/<version>/manifest.zst.json.
+  # Keep nixpkgs' wrapper and Linux fixups, but pin Anthropic's latest binaries.
+  # https://downloads.claude.ai/claude-code-releases/<version>/manifest.zst.json
+  hashes = {
+    darwin-arm64 = "c9458c623c8ed12e01f97fd75e7bacb5e401a624b7da2ede0c346e44d30541a3";
+    linux-x64 = "1f7663578db0a763a9cc295f4176fdcf9c680c019345f4925a77e35f43a3553e";
+    linux-arm64 = "051e9b4128d7d97658950b0a9d0f86d9dafdfa202c2c2cd9442cae1dbbfa9b1a";
+  };
   claude-code = pkgs.claude-code.override {
     manifest = {
       version = "2.1.346";
       platforms = lib.mapAttrs (_: checksum: {
         binary = "claude.zst";
         inherit checksum;
-      }) {
-        darwin-arm64 = "c9458c623c8ed12e01f97fd75e7bacb5e401a624b7da2ede0c346e44d30541a3";
-        linux-x64 = "1f7663578db0a763a9cc295f4176fdcf9c680c019345f4925a77e35f43a3553e";
-        linux-arm64 = "051e9b4128d7d97658950b0a9d0f86d9dafdfa202c2c2cd9442cae1dbbfa9b1a";
-      };
+      }) hashes;
     };
   };
 
