@@ -9,7 +9,7 @@ in
     models = {
       providers = {
         openai.modelOverrides = {
-          "gpt-6.2-astra".contextWindow = 400000;
+          "gpt-6.3-astra".contextWindow = 400000;
         };
         openrouter.modelOverrides = {
           "~anthropic/claude-fable-latest".contextWindow = 400000;
@@ -23,12 +23,12 @@ in
     };
 
     settings = {
-      defaultModel = "gpt-6.2-astra";
+      defaultModel = "gpt-6.3-astra";
       defaultProvider = "openai";
       defaultThinkingLevel = "xhigh";
       defaultProjectTrust = "always";
       scopedModels = [
-        "openai/gpt-6.2-astra"
+        "openai/gpt-6.3-astra"
         "openrouter/~anthropic/claude-fable-latest"
         "openrouter/~anthropic/claude-opus-latest"
         "openrouter/~anthropic/claude-sonnet-latest"

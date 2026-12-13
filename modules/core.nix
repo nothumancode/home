@@ -1,7 +1,7 @@
 { pkgs, ... }:
 {
   home.packages = [
-    pkgs.caffeine
+    # dev tooling
     pkgs.coreutils
     pkgs.doppler
     pkgs.lsd
@@ -9,5 +9,9 @@
     pkgs.fzf
     pkgs.gawk
     pkgs.ripgrep
+
+    # language runtimes
+    pkgs.nodejs_24
+    pkgs.python313
   ];
 }

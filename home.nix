@@ -3,8 +3,9 @@
 {
   imports = [
     ./modules/atuin.nix
-    ./modules/bash.nix
     ./modules/claude.nix
+    ./modules/codex.nix
+    ./modules/caffeinate.nix
     ./modules/core.nix
     ./modules/dev-tools.nix
     ./modules/fnox.nix
@@ -12,6 +13,7 @@
     ./modules/nh.nix
     ./modules/nixvim.nix
     ./modules/pi.nix
+    ./modules/shell.nix
     ./modules/tmux.nix
   ];
 

@@ -1,4 +1,4 @@
-# tmux, themed by catppuccin.tmux (catppuccin.autoEnable in bash.nix), prefix Ctrl-b.
+# tmux, themed by catppuccin.tmux (catppuccin.autoEnable in shell.nix), prefix Ctrl-b.
 { ... }:
 {
   programs.tmux = {

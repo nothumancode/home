@@ -1,14 +1,20 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
+  # Atuin handles Ctrl-R and Up; keep a native history file as a fallback.
+  historySize = 100000;
+
   starshipFlavor = config.catppuccin.starship.flavor;
   starshipPalette =
     (lib.importTOML "${config.catppuccin.sources.starship}/${starshipFlavor}.toml")
     .palettes."catppuccin_${starshipFlavor}";
 in
 {
-  # Theme every enabled program that has a catppuccin port (atuin, starship,
-  # vivid, …). Bash has no port of its own: it is themed through its prompt
-  # (starship) and LS_COLORS (vivid).
+  # Theme both shells through Starship and vivid, and other supported programs.
   catppuccin = {
     enable = true;
     autoEnable = true;
@@ -16,33 +22,39 @@ in
     accent = "mauve";
   };
 
-  programs.bash = {
+  home.shellAliases = {
+    gs = "git status";
+    gd = "git diff";
+    gc = "git commit -m";
+    ga = "git add -A";
+    gp = "git push";
+    ls = "lsd";
+  };
+
+  programs.zsh = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
     enable = true;
     enableCompletion = true;
+    defaultKeymap = "emacs"; # Don't let EDITOR=nvim switch Zsh to vi mode.
+    history = {
+      size = historySize;
+      save = historySize;
+      ignoreAllDups = true;
+    };
+  };
 
-    # atuin owns interactive history (Ctrl-R / Up) and skips space-prefixed
-    # commands itself. This plain-text file is only a fallback. bash-preexec
-    # (loaded for atuin) strips `ignorespace`, so only dedupe here.
+  programs.bash = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    enable = true;
+    enableCompletion = true;
+    inherit historySize;
+    historyFileSize = historySize;
+    # bash-preexec (loaded for Atuin) strips `ignorespace`, so only dedupe here.
     historyControl = [
       "ignoredups"
       "erasedups"
     ];
-    historySize = 100000;
-    historyFileSize = 100000;
 
-    shellAliases = {
-      gs = "git status";
-      gd = "git diff";
-      gc = "git commit -m";
-      ga = "git add -A";
-      gp = "git push";
-      ls = "lsd";
-    };
-
-    # Home Manager now owns ~/.bashrc, so the terminal's shell integration that
-    # used to live there moves here. It snapshots and wraps PROMPT_COMMAND, so
-    # it must run after atuin, starship and autojump have installed their
-    # hooks.
+    # This integration wraps PROMPT_COMMAND, so run it after Atuin, Starship
+    # and autojump have installed their hooks.
     initExtra = lib.mkOrder 2000 ''
       if [[ -f ~/.intelligent-terminal/shell-integration_v3.sh ]]; then
         . ~/.intelligent-terminal/shell-integration_v3.sh
@@ -73,6 +85,6 @@ in
   # LS_COLORS for ls, lsd, fd, tree, …, themed by catppuccin.vivid.
   programs.vivid.enable = true;
 
-  # `j <dir>` jumping (replaces the renamed programs.bash.enableAutojump).
+  # Jump to frequently used directories with `j <dir>`.
   programs.autojump.enable = true;
 }
