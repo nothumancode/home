@@ -59,46 +59,13 @@ in
         project = "vault";
         config = "prd";
       };
+
       mcp.tools = [
         "get_secret"
         "exec"
         "request_secret"
       ];
 
-      profiles.twg.secrets = {
-        TWG_USER = { value = "TWG_USER"; provider = "doppler"; };
-        TWG_SITE = {
-          value = "TWG_SITE";
-          provider = "doppler";
-        };
-        TWG_TOKEN = {
-          value = "TWG_TOKEN";
-          provider = "doppler";
-        };
-      };
-
-      profiles.gh.secrets = {
-        GITHUB_TOKEN = {
-          value = "GITHUB_TOKEN";
-          provider = "doppler";
-        };
-        GITHUB_HOST = {
-          value = "GITHUB_HOST";
-          provider = "doppler";
-        };
-      };
-
-      profiles.pi.secrets = {
-        RADIUS_API_KEY = {
-          value = "RADIUS_API_KEY";
-          provider = "doppler";
-        };
-        OPENROUTER_API_KEY = {
-          value = "OPENROUTER_API_KEY";
-          provider = "doppler";
-        };
-      };
-      
       daemon.enabled = true;
       daemon.share_across_commands = true;
     };
