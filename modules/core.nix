@@ -39,6 +39,7 @@ in
     pkgs.fd
     pkgs.fzf
     pkgs.gawk
+    pkgs.google-cloud-sdk
     pkgs.ripgrep
 
     # language runtimes

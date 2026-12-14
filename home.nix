@@ -41,6 +41,8 @@
 
   home.sessionVariables = {
     EDITOR = "nvim";
+    CLOUDSDK_BILLING_QUOTA_PROJECT = "default-rodat";
+    CLOUDSDK_CORE_PROJECT = "default-rodat";
   };
 
   nix.package = pkgs.nix; # Required by Home Manager to validate nix.conf.
