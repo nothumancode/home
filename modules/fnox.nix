@@ -84,7 +84,7 @@ in
         DOPPLER_TOKEN = {
           provider = "gcp-kms";
           value = "CiQATNIwQW4sx6UkQ6wV0Kjsw/rJxMiLuYDDwqS1Q2mqSTXTEAQSWgD1/kzx+t91knDO2GpHk6iy6UTrWIt0pBbeELQtXSmuiZ03eIc4kFua8SUZxyRAOBbXp4KVsTKZ0pJ/0B92HCwatedxwSfPo+WhfDTbehffTgy0z3JsMku+Zw==";
-          env = "false";
+          env = false;
         };
       };
 
