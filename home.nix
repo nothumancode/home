@@ -46,13 +46,5 @@
     CLOUDSDK_CORE_PROJECT = "default-rodat";
   };
 
-  nix.package = pkgs.nix; # Required by Home Manager to validate nix.conf.
-  nix.settings = {
-    extra-substituters = [ "https://cache.numtide.com" ];
-    extra-trusted-public-keys = [
-      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-    ];
-  };
-
   # No programs.home-manager: nh (modules/nh.nix) does the switching, so the CLI is dead weight.
 }
