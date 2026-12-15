@@ -5,7 +5,8 @@
     config = {
       ProgramArguments = [
         "/usr/bin/caffeinate"
-        "-i"
+        # Block idle sleep and, on AC power, system sleep. Let the display sleep.
+        "-is"
       ];
       KeepAlive = true;
     };
