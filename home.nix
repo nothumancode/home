@@ -11,6 +11,7 @@
     ./modules/codex.nix
     ./modules/caffeinate.nix
     ./modules/core.nix
+    ./modules/direnv.nix
     ./modules/dev-tools.nix
     ./modules/fnox.nix
     ./modules/git.nix
