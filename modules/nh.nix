@@ -8,12 +8,28 @@
 }:
 let
   cfg = config.programs.nh;
+  flakeDir = "${config.home.homeDirectory}/.config/home-manager";
 
   rebuild = pkgs.writeShellApplication {
     name = "rebuild";
     # Pass the flake explicitly: NH_FLAKE is only present in shells started after a switch.
     # --no-rom for the same reason as NH_ROM below.
     text = ''
+      # CODEX_SKIP_UPDATE=1 rebuild keeps the saved version even when online.
+      update_codex=true
+      for arg in "$@"; do
+        case "$arg" in
+          --help|--version|--dry|--dry-run|--offline|--no-net) update_codex=false ;;
+          --no-update-lock-file|--no-write-lock-file|--update-input|--update-input=*) update_codex=false ;;
+          -[nhVU]*|-[^-]*[nhVU]*) update_codex=false ;;
+        esac
+      done
+      if [[ "$update_codex" == true && "''${CODEX_SKIP_UPDATE:-0}" != 1 ]]; then
+        ${pkgs.python313.interpreter} -I ${./update-codex.py} \
+          ${lib.escapeShellArg "${flakeDir}/modules/codex-release.json"} ${pkgs.stdenv.hostPlatform.system} \
+          || echo "rebuild: Codex update skipped, using the saved version" >&2
+      fi
+
       exec ${lib.getExe cfg.package} home switch --no-rom ${lib.escapeShellArg cfg.flake} "$@"
     '';
   };
@@ -22,9 +38,7 @@ in
   programs.nh = {
     enable = true;
     # Remember the Linux target for both rebuild and bare nh home commands.
-    flake =
-      "${config.home.homeDirectory}/.config/home-manager"
-      + lib.optionalString (homeName != config.home.username) "#${homeName}";
+    flake = flakeDir + lib.optionalString (homeName != config.home.username) "#${homeName}";
 
     clean = {
       enable = true;

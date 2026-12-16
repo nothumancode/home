@@ -2,22 +2,8 @@
 let
   inherit (pkgs.stdenv.hostPlatform) system isLinux;
   # Use the complete CLI bundle, including the code-mode host and sandbox helpers.
-  # Refresh hashes from codex-package_SHA256SUMS on the rust-v<version> release.
-  version = "0.178.0";
-  targets = {
-    aarch64-darwin = {
-      target = "aarch64-apple-darwin";
-      hash = "sha256-oDlSBiTukFEXPBHYjEajYj2IIOFzFRdlhlc7LTtlH4o=";
-    };
-    x86_64-linux = {
-      target = "x86_64-unknown-linux-musl";
-      hash = "sha256-STYm1hi6SGyTItJz9HXSirVdRTAcSCfxSLcCo5N3qE0=";
-    };
-    aarch64-linux = {
-      target = "aarch64-unknown-linux-musl";
-      hash = "sha256-v/g5t6PpLnOzJY8+31xRjOLBTSVUFDDx50+Luy/K61w=";
-    };
-  };
+  # `rebuild` refreshes the pin before evaluation. Direct Nix builds use it as-is.
+  inherit (builtins.fromJSON (builtins.readFile ./codex-release.json)) version targets;
   release = targets.${system} or (throw "codex: no release binary for ${system}");
 
   codex = pkgs.stdenvNoCC.mkDerivation {
