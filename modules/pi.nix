@@ -113,6 +113,7 @@ in
         "npm:@nothumanwork/pi-tps"
         "npm:@nothumanwork/pi-worktree"
         "npm:@nothumanwork/pi-context-management"
+        "npm:@nothumanwork/pi-persistent-reasoning"
         "npm:@sanity-labs/pi-mcp-events"
       ];
     };
