@@ -1,0 +1,14 @@
+/.direnv/
+/result
+/result-*
+.env
+.env.*
+!.env.example
+.DS_Store
+.hegel/
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+/dist/

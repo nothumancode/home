@@ -1,0 +1,106 @@
+version = 1
+revision = 5
+requires-python = ">=3.13"
+
+[[package]]
+name = "colorama"
+version = "0.4.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/53/6f443c9a4a8358a93a6792e2acffb9d9d5cb0a5cfd8802644b7b1c9a02e4/colorama-0.4.6.tar.gz", hash = "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44", size = 27697, upload-time = "2022-10-25T02:36:22.414Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl", hash = "sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6", size = 25335, upload-time = "2022-10-25T02:36:20.889Z" },
+]
+
+[[package]]
+name = "app"
+version = "0.1.0"
+source = { editable = "." }
+
+[package.dev-dependencies]
+dev = [
+    { name = "hegeltest" },
+    { name = "pytest" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "hegeltest", specifier = "==0.5.9" },
+    { name = "pytest", specifier = ">=9,<10" },
+]
+
+[[package]]
+name = "hegeltest"
+version = "0.5.9"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/58/b0/05eb72cc216a98991cbad936b63424544fc7779ce119ff8d46534d1a5bf4/hegeltest-0.5.9.tar.gz", hash = "sha256:ba71dbc8544a3a53681c56ff1d9303b25c267e7beb2866aca174a0b32536c03f", size = 2194221, upload-time = "2026-12-15T22:08:17.855Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1c/38/5d2d3a0c0d14fa5a523c4211dcdcdf56d2239a7d3883d8e13ada99837568/hegeltest-0.5.9-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:63d91b8bbd5c8d6731779fe9aec9110543ac887793a1810802bdfac2467d456d", size = 2529760, upload-time = "2026-12-15T22:07:51.636Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/33/7c82c4f72f96825b8a01be2f712dfe12fb08167710f316a6ed55af48bbc3/hegeltest-0.5.9-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:0d08337b2d19e8db76d2d4cd7e57276d1f45af8611c20505c28ddb0a83d73567", size = 2678667, upload-time = "2026-12-15T22:07:53.099Z" },
+    { url = "https://files.pythonhosted.org/packages/51/dc/758bfa0c8bbf973575aeaac86876862dfb1241272e637a53f6c34771617b/hegeltest-0.5.9-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:07aefde9071af2b46c4c1c80417faa1ec30f07cafb9d3b7d406bd42cd41c0bc5", size = 2762929, upload-time = "2026-12-15T22:07:54.774Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/23/5e11d7d28f608debad345e5a999dbce1ef832ba8172a700b5c2a60baf9ed/hegeltest-0.5.9-cp313-cp313-win_amd64.whl", hash = "sha256:9d7e622235f7a205c25108c02e9358a6131d0a212ad2281a4465da5280f1d861", size = 2553999, upload-time = "2026-12-15T22:07:56.576Z" },
+    { url = "https://files.pythonhosted.org/packages/08/77/1f26458825b8c8de55f38ee6920f6c88978fe52eba5be123720eca3a6278/hegeltest-0.5.9-cp313-cp313-win_arm64.whl", hash = "sha256:af407056f43d7e590962fdf093b143b85a750a9be2bcd92c897ce2352bd572f6", size = 2398864, upload-time = "2026-12-15T22:07:58.317Z" },
+    { url = "https://files.pythonhosted.org/packages/73/e6/6514d18b5cf0dc57c0c4c5a740cc481e0f1a7fd390b5ccd5e60fd2e833e6/hegeltest-0.5.9-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:b858dc13233e1b6d987af6bd56d12cab33eb823da3d0d3c0c88fb793406275b5", size = 2530330, upload-time = "2026-12-15T22:07:59.857Z" },
+    { url = "https://files.pythonhosted.org/packages/35/f8/6eeff5280fea74933bcb4f08a41ba36238b8df8f598c0f902b2e0945c637/hegeltest-0.5.9-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:db1d94048dcea8e04ecb9eb3e922be27d13772d79c873c0bed1446efe2299ab9", size = 2678880, upload-time = "2026-12-15T22:08:01.383Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/45/2c27ef60388f4127446aea1cdf954c87df51ca180bbfccd8cd97973214fe/hegeltest-0.5.9-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:891d7f9686f864f71e0c6f41d374823b348f9493fbd48ac31910ed61444be121", size = 2764234, upload-time = "2026-12-15T22:08:02.973Z" },
+    { url = "https://files.pythonhosted.org/packages/62/f4/ce92a603b885aed163c3393b6b613e490d32258fa3fc5a9c942134beaaf0/hegeltest-0.5.9-cp314-cp314-win_amd64.whl", hash = "sha256:39f61416b8d8561634005ffc911606148c33b6cb6a9835ec7f4688020834ea99", size = 2554823, upload-time = "2026-12-15T22:08:04.87Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/55/d281f4dab9f1c7c3c565ec24034c5cb9d0a85f794290ca8ed7460381b84d/hegeltest-0.5.9-cp314-cp314-win_arm64.whl", hash = "sha256:a4281d5a26500e926d16e116120c77a7597863c55127fb8d642578e67a54c1ee", size = 2400116, upload-time = "2026-12-15T22:08:06.586Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/4e/a406d5f3057097b4069b3ef4075b65229352655edaa41cf1c083c87c21a5/hegeltest-0.5.9-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:5d20434167a20bd7828343cabdaca1863d710adc67da7ed777d93e48f2306268", size = 2530744, upload-time = "2026-12-15T22:08:08.071Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/6a/b5be9b155d0e7e8e82f0c7ac73bd6cb160ccca20924d5eaa8f3aa15eb6b8/hegeltest-0.5.9-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:838280cae5e3422a638e059c7e050f648fba8da4e8b67efbdf8f33158d5a15e0", size = 2679965, upload-time = "2026-12-15T22:08:09.916Z" },
+    { url = "https://files.pythonhosted.org/packages/40/55/c9e8d957523de3d5dd9b655d341c0ff580e15e7b78827b006949fbe29bb9/hegeltest-0.5.9-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b6418b3fe08117b945f1517af90f4d39ad71eb08ee4c5e434e720b7d088d94a8", size = 2764416, upload-time = "2026-12-15T22:08:12.76Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/4e/21003bc1fc5daca0d3c14ee508162b85a9422bd075ee4b6f9b33c1417b02/hegeltest-0.5.9-cp315-cp315-win_amd64.whl", hash = "sha256:7c4dcca1bd7236227e4aeef55c43dfd86a72cd648c3e618edb85e2e95a808cfd", size = 2555304, upload-time = "2026-12-15T22:08:14.672Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/b0/67cdb4c336eeb7a57cdc01cdff72aea4053554aa0962fe750b4554141fdb/hegeltest-0.5.9-cp315-cp315-win_arm64.whl", hash = "sha256:f7093937201cd3150aeabf853b77dc69682a7492dbc2e6f434648e036540d0a7", size = 2400302, upload-time = "2026-12-15T22:08:16.216Z" },
+]
+
+[[package]]
+name = "iniconfig"
+version = "2.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/01/e1/2069291243c926a2ff1cd706c7f3eeb9b62144bf60f77c9fb9ff2fb26bd3/iniconfig-2.3.1.tar.gz", hash = "sha256:67f4b9c50da0dedf52af349e7749a80a9057a5031199791b906c3bb3ae878960", size = 21209, upload-time = "2026-10-06T22:48:38.076Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/56/43/4ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb/iniconfig-2.3.1-py3-none-any.whl", hash = "sha256:9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7", size = 7552, upload-time = "2026-10-06T22:48:36.959Z" },
+]
+
+[[package]]
+name = "packaging"
+version = "26.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz", hash = "sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a", size = 355877, upload-time = "2026-11-23T21:44:11.152Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl", hash = "sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2", size = 140049, upload-time = "2026-11-23T21:44:09.531Z" },
+]
+
+[[package]]
+name = "pluggy"
+version = "1.7.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/bf/db/7fc19e6f2dc92a966727031389fc2e08b558f0f25eb7403c1119ad4713cd/pluggy-1.7.0.tar.gz", hash = "sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8", size = 123304, upload-time = "2026-10-15T09:50:58.343Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl", hash = "sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec", size = 27082, upload-time = "2026-10-15T09:50:56.808Z" },
+]
+
+[[package]]
+name = "pygments"
+version = "2.21.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/49/2e/ced460408999b33da6b31b0021b0f37d329e202d4169aeb164493778f25b/pygments-2.21.0.tar.gz", hash = "sha256:610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c", size = 5005329, upload-time = "2026-08-17T08:02:48.824Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl", hash = "sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9", size = 1250147, upload-time = "2026-08-17T08:02:44.912Z" },
+]
+
+[[package]]
+name = "pytest"
+version = "9.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "iniconfig" },
+    { name = "packaging" },
+    { name = "pluggy" },
+    { name = "pygments" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedeac2ec51abc1f8cae4fee4ec63899a0999016229a0f2a/pytest-9.2.0.tar.gz", hash = "sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b", size = 1797555, upload-time = "2026-10-27T21:30:20.728Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/51/39/1f5d8c8877a0fa327db959c19341d4be61660de1ab6b7391f9eb805bcd67/pytest-9.2.0-py3-none-any.whl", hash = "sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588", size = 411776, upload-time = "2026-10-27T21:30:19.131Z" },
+]

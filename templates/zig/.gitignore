@@ -1,0 +1,12 @@
+/.direnv/
+/result
+/result-*
+.env
+.env.*
+!.env.example
+.DS_Store
+.hegel/
+/.zig-cache/
+/zig-out/
+__pycache__/
+.pytest_cache/

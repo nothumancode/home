@@ -1,0 +1,18 @@
+{
+  "name": "app",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "type": "module",
+  "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0",
+    "@hegeldev/hegel": "0.6.7",
+    "@playwright/test": "1.64.1",
+    "@types/bun": "1.4.4",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "packageManager": "bun@1.4.4"
+}

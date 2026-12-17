@@ -26,6 +26,8 @@
         };
     in
     {
+      templates = import ./templates;
+
       homeConfigurations = builtins.mapAttrs mkHome {
         # Both Apple Silicon Macs use nh's default login-name lookup.
         tomas = "aarch64-darwin";

@@ -1,0 +1,9 @@
+/.direnv/
+/result
+/result-*
+.env
+.env.*
+!.env.example
+.DS_Store
+.hegel/
+/target/
