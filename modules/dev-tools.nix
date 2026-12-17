@@ -7,6 +7,7 @@ let
   # A devshell's own treefmt comes first on PATH and keeps its project config.
   treefmt = pkgs.treefmt.withConfig {
     runtimeInputs = with pkgs; [
+      mo
       nixfmt
       ruff
       prettier
