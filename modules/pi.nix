@@ -89,8 +89,6 @@ in
         };
         radius.modelOverrides = {
           "gemini-4-neon".contextWindow = 400000;
-          "openrouter/claude-opus-5.5".contextWindow = 400000;
-          "openrouter/claude-sonnet-5.5".contextWindow = 400000;
         };
       };
     };
@@ -105,8 +103,6 @@ in
         "openrouter/~anthropic/claude-fable-latest"
         "openrouter/~anthropic/claude-opus-latest"
         "openrouter/~anthropic/claude-sonnet-latest"
-        "openrouter/claude-opus-5.5"
-        "openrouter/claude-sonnet-5.5"
         "openrouter/google/gemini-decisions-2"
         "radius/gemini-4-neon"
       ];
@@ -117,7 +113,6 @@ in
         "npm:pi-atuin"
         "npm:@nothumanwork/pi-tps"
         "npm:@nothumanwork/pi-worktree"
-        "npm:@nothumanwork/pi-context-management"
         "npm:@nothumanwork/pi-persistent-reasoning"
         "npm:@sanity-labs/pi-mcp-events"
       ];
