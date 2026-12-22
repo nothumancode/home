@@ -10,6 +10,10 @@
   inputs.nixvim.url = "github:nix-community/nixvim";
   inputs.nixvim.inputs.nixpkgs.follows = "nixpkgs";
 
+  inputs.brain.url = "github:thehumanworks/brain";
+  inputs.brain.inputs.nixpkgs.follows = "nixpkgs";
+  inputs.brain.inputs.home-manager.follows = "home-manager";
+
   outputs =
     inputs@{ nixpkgs, home-manager, ... }:
     let
@@ -18,6 +22,7 @@
         home-manager.lib.homeManagerConfiguration {
           pkgs = nixpkgs.legacyPackages.${system};
           modules = [
+            inputs.brain.homeManagerModules.default
             inputs.catppuccin.homeModules.catppuccin
             inputs.nixvim.homeModules.nixvim
             ./home.nix
