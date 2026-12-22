@@ -35,6 +35,19 @@ in
     enable = true;
     enableCompletion = true;
     defaultKeymap = "emacs"; # Don't let EDITOR=nvim switch Zsh to vi mode.
+
+    # Non-interactive shells skip .zshrc, so give them mise shims instead.
+    envExtra = ''
+      if [[ ! -o interactive && -x ~/.local/bin/mise ]]; then
+        eval "$(~/.local/bin/mise activate zsh --shims)"
+      fi
+    '';
+    initContent = ''
+      if [[ -x ~/.local/bin/mise ]]; then
+        eval "$(~/.local/bin/mise activate zsh)"
+      fi
+    '';
+
     history = {
       size = historySize;
       save = historySize;
@@ -56,14 +69,9 @@ in
     # This integration wraps PROMPT_COMMAND, so run it after Atuin, Starship
     # and autojump have installed their hooks.
     initExtra = lib.mkOrder 2000 ''
-      eval "$(mise activate zsh)"
       if [[ -f ~/.intelligent-terminal/shell-integration_v3.sh ]]; then
         . ~/.intelligent-terminal/shell-integration_v3.sh
       fi
-    '';
-
-    profileExtra = lib.mkOrder 1 ''
-      eval "$(mise activate zsh --shims)"
     '';
   };
 
