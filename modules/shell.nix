@@ -56,9 +56,14 @@ in
     # This integration wraps PROMPT_COMMAND, so run it after Atuin, Starship
     # and autojump have installed their hooks.
     initExtra = lib.mkOrder 2000 ''
+      eval "$(mise activate zsh)"
       if [[ -f ~/.intelligent-terminal/shell-integration_v3.sh ]]; then
         . ~/.intelligent-terminal/shell-integration_v3.sh
       fi
+    '';
+
+    profileExtra = lib.mkOrder 1 ''
+      eval "$(mise activate zsh --shims)"
     '';
   };
 
