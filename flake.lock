@@ -10,11 +10,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798022259,
-        "narHash": "sha256-Lw6oJj6J+5tkd97Sq7rl4j1tUinStMBQ6ZKQEyGBKSs=",
+        "lastModified": 1798041880,
+        "narHash": "sha256-ntoOWDstwKAN51deus6WXPbZ6uAaxnJFyV2DeYU6h/c=",
         "owner": "thehumanworks",
         "repo": "brain",
-        "rev": "d6f6fc63186c9598d5576f1e2a7acc691f02a62b",
+        "rev": "673de9ac2cbb6ad6f1b21dd17bdb7e9ac6888145",
         "type": "github"
       },
       "original": {
@@ -71,11 +71,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797947730,
-        "narHash": "sha256-k43TF/UcOVGea9bDjoanhevvhwjc2xe+JACCdN8cMys=",
+        "lastModified": 1798081427,
+        "narHash": "sha256-jG8yArUAT/y+3AZhlIkb5jQvKiLwk5zS7Osvq5U5FvY=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "2bceff1495c3d01fd16f646361c7916b4c1a577c",
+        "rev": "46141248e1f027240150fe3c140c25ec66523efa",
         "type": "github"
       },
       "original": {
@@ -107,11 +107,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796767873,
-        "narHash": "sha256-x3cu6AZKei3BG8NfQTQ0jX06tDyxgHGB1hl9WzNx1ug=",
+        "lastModified": 1798047562,
+        "narHash": "sha256-sEwuYSlubCO4eXdYEY+uysM3dIaKHN8bCd1wSF6P1SM=",
         "owner": "nix-community",
         "repo": "nixvim",
-        "rev": "7a670a66c735f4d27b61975625582d535ae85644",
+        "rev": "073d2ee99c5de9550b2b9ee597abf9dd7eadefca",
         "type": "github"
       },
       "original": {
@@ -120,13 +120,32 @@
         "type": "github"
       }
     },
+    "rex": {
+      "inputs": {
+        "nixpkgs": [
+          "tny",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796314905,
+        "narHash": "sha256-XsMHbwTwIsvGv53ffvOh1uXjt6u3FiDJWQxrCCQEXO0=",
+        "type": "tarball",
+        "url": "https://pkgs.superlogical.com/rex/nix/stable/1.0.1.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://pkgs.superlogical.com/rex/nix/stable/1.0.1.tar.gz"
+      }
+    },
     "root": {
       "inputs": {
         "brain": "brain",
         "catppuccin": "catppuccin",
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
-        "nixvim": "nixvim"
+        "nixvim": "nixvim",
+        "tny": "tny"
       }
     },
     "systems": {
@@ -143,6 +162,27 @@
         "owner": "nix-systems",
         "ref": "future-26.11",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "tny": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rex": "rex"
+      },
+      "locked": {
+        "lastModified": 1798145918,
+        "narHash": "sha256-MhDGhgxOn9QSfOPG3dbVW/5PoED0v90gYFJHi+rnp/Q=",
+        "owner": "thehumanworks",
+        "repo": "tny",
+        "rev": "d82e1fb99ce118f629d737495a656a05d1b4d9a6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "thehumanworks",
+        "repo": "tny",
         "type": "github"
       }
     }

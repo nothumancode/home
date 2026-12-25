@@ -22,6 +22,7 @@
     ./modules/pi.nix
     ./modules/shell.nix
     ./modules/tmux.nix
+    ./modules/tny.nix
   ];
 
   home.username = "tomas";

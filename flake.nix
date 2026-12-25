@@ -14,6 +14,9 @@
   inputs.brain.inputs.nixpkgs.follows = "nixpkgs";
   inputs.brain.inputs.home-manager.follows = "home-manager";
 
+  inputs.tny.url = "github:thehumanworks/tny";
+  inputs.tny.inputs.nixpkgs.follows = "nixpkgs";
+
   outputs =
     inputs@{ nixpkgs, home-manager, ... }:
     let
