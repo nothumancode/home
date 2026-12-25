@@ -6,6 +6,7 @@
 
 {
   imports = [
+    ./modules/aside.nix
     ./modules/atuin.nix
     ./modules/brain.nix
     ./modules/claude.nix

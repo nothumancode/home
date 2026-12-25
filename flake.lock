@@ -10,11 +10,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797967288,
-        "narHash": "sha256-HujybBhxcRUy5DXUH7vsLiRX9oakWCf9/vnbJlS5YY8=",
+        "lastModified": 1798022259,
+        "narHash": "sha256-Lw6oJj6J+5tkd97Sq7rl4j1tUinStMBQ6ZKQEyGBKSs=",
         "owner": "thehumanworks",
         "repo": "brain",
-        "rev": "0062e63bcbcbdafea938b86102eb3f552d04dfee",
+        "rev": "d6f6fc63186c9598d5576f1e2a7acc691f02a62b",
         "type": "github"
       },
       "original": {
