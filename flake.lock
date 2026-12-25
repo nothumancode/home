@@ -173,11 +173,11 @@
         "rex": "rex"
       },
       "locked": {
-        "lastModified": 1798145918,
-        "narHash": "sha256-MhDGhgxOn9QSfOPG3dbVW/5PoED0v90gYFJHi+rnp/Q=",
+        "lastModified": 1798209021,
+        "narHash": "sha256-yfCzkh81+fm4HXEKl93CFH+E3HpQaJyh4VuGgiC0M+Y=",
         "owner": "thehumanworks",
         "repo": "tny",
-        "rev": "d82e1fb99ce118f629d737495a656a05d1b4d9a6",
+        "rev": "630b4033a9386dfbe4ef713eb1b8fc965940770a",
         "type": "github"
       },
       "original": {
